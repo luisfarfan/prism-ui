@@ -246,7 +246,7 @@ impl SemanticColors {
         let glass_edge = Rgba::WHITE.with_alpha(if dark { 0.16 } else { 0.55 });
         let translucent_fill = surface.with_alpha(if dark { 0.82 } else { 0.78 });
 
-        Self {
+        let mut scheme = Self {
             background,
             surface,
             surface_raised,
@@ -284,7 +284,70 @@ impl SemanticColors {
             translucent_fill,
             shadow: Rgba::BLACK.with_alpha(if dark { 0.5 } else { 0.16 }),
             code_background: surface_sunken,
+        };
+        if language == VisualLanguage::MaterialExpressive {
+            scheme.apply_material_hct(brand, dark, high);
         }
+        scheme
+    }
+
+    /// Material Expressive takes its surfaces, text, outlines and accent
+    /// from Material 3's own dynamic color (HCT tonal palettes, the 2025
+    /// "Expressive" spec), so it matches what Android and Material web
+    /// derive from the same seed. Status colors and state layers stay
+    /// PRISM's, which keeps them consistent across the four languages.
+    fn apply_material_hct(&mut self, brand: Rgba, dark: bool, high: bool) {
+        use gpui_kit_material_color::ColorRole as R;
+        use gpui_kit_material_color::dynamic::{SeedScheme, SpecVersion, Variant};
+
+        let seed = brand.to_srgb_u32();
+        let m = SeedScheme::new(seed)
+            .variant(Variant::TonalSpot)
+            .spec(SpecVersion::Spec2025)
+            .dark(dark)
+            .contrast(if high { 1.0 } else { 0.0 })
+            .scheme();
+        let c = |role| {
+            let x = m.get(role);
+            Rgba::new(x.r, x.g, x.b, 1.0)
+        };
+        self.background = c(R::SURFACE);
+        self.surface = c(R::SURFACE_CONTAINER_LOW);
+        self.surface_raised = c(R::SURFACE_CONTAINER);
+        self.surface_sunken = c(R::SURFACE_CONTAINER_HIGH);
+        self.sidebar = c(R::SURFACE_CONTAINER);
+        self.overlay = c(R::SURFACE_CONTAINER_HIGH);
+        self.code_background = self.surface_sunken;
+        self.text = c(R::ON_SURFACE);
+        self.text_secondary = c(R::ON_SURFACE_VARIANT);
+        self.border = c(R::OUTLINE_VARIANT);
+        self.separator = c(R::OUTLINE_VARIANT);
+        self.border_strong = c(R::OUTLINE);
+        self.accent = c(R::PRIMARY);
+        self.on_accent = c(R::ON_PRIMARY);
+        self.accent_text = c(R::PRIMARY);
+        self.accent_subtle = c(R::SECONDARY_CONTAINER);
+        self.control = c(R::SURFACE_CONTAINER_HIGHEST);
+        self.control_hover = self.hover_layer.over(self.control);
+        self.control_pressed = self.pressed_layer.over(self.control);
+        self.selection = self.accent.with_alpha(if dark { 0.38 } else { 0.24 });
+        self.focus_ring = self.accent.with_alpha(if high { 1.0 } else { 0.55 });
+        let toward = if self.accent.is_dark() { 0.06 } else { -0.06 };
+        let shift = |x: Rgba, dl: f32| {
+            let l = x.to_oklch();
+            Oklch {
+                l: (l.l + dl).clamp(0.0, 1.0),
+                ..l
+            }
+            .to_rgba()
+        };
+        self.accent_hover = shift(self.accent, toward * 0.6);
+        self.accent_pressed = shift(self.accent, toward * 1.2);
+        self.translucent_fill = self.surface.with_alpha(if dark { 0.82 } else { 0.78 });
+        // PRISM's own contrast floors still apply on top of Material's.
+        let body = if high { 7.0 } else { 4.5 };
+        self.text_secondary = ensure_contrast(self.text_secondary, self.background, body);
+        self.accent_text = ensure_contrast(self.accent_text, self.background, body);
     }
 
     /// Named roles for documentation, token viewers and tests.
@@ -377,6 +440,33 @@ mod tests {
                 assert!(s.text.contrast(s.subtle) >= 4.5, "status {label}");
                 assert!(s.on_base.contrast(s.base) >= 4.5, "status base {label}");
             }
+        }
+    }
+
+    #[test]
+    fn material_expressive_uses_material_hct_roles() {
+        use gpui_kit_material_color::ColorRole;
+        use gpui_kit_material_color::dynamic::{SeedScheme, SpecVersion};
+        for dark in [false, true] {
+            let config = ThemeConfig {
+                language: VisualLanguage::MaterialExpressive,
+                appearance: if dark {
+                    Appearance::Dark
+                } else {
+                    Appearance::Light
+                },
+                ..ThemeConfig::default()
+            };
+            let s = SemanticColors::generate(&config);
+            let m = SeedScheme::new(0x6750A4)
+                .spec(SpecVersion::Spec2025)
+                .dark(dark)
+                .scheme();
+            let hex =
+                |c: gpui_kit_material_color::Color| Rgba::new(c.r, c.g, c.b, 1.0).to_srgb_u32();
+            assert_eq!(s.background.to_srgb_u32(), hex(m.get(ColorRole::SURFACE)));
+            assert_eq!(s.accent.to_srgb_u32(), hex(m.get(ColorRole::PRIMARY)));
+            assert_eq!(s.on_accent.to_srgb_u32(), hex(m.get(ColorRole::ON_PRIMARY)));
         }
     }
 
