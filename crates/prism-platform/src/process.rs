@@ -112,12 +112,13 @@ mod imp {
     }
 }
 
-#[cfg(test)]
+// Sampling is implemented on macOS and Linux only; elsewhere it returns the
+// default, so there is nothing to test.
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
 
     #[test]
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     fn samples_are_monotonic() {
         let a = ProcessSample::now();
         let mut x = 0u64;
