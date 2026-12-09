@@ -4,7 +4,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-09
 ### Fixed
 - `overlays::confirm` now shows its Cancel and confirm buttons. It opened a
   plain Kit `Dialog`, which renders no buttons from `button_props` in

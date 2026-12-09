@@ -8,7 +8,7 @@ Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridg
 
 [![CI](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml)
 ![Rust](https://img.shields.io/badge/rust-1.100%2B-orange?logo=rust)
-![Status](https://img.shields.io/badge/release-0.3.0-blueviolet)
+![Status](https://img.shields.io/badge/release-0.3.1-blueviolet)
 ![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
 ![macOS](https://img.shields.io/badge/macOS-verified-success?logo=apple)
 ![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-CI%20only-lightgrey)
@@ -52,7 +52,7 @@ A native Storybook built only from PRISM's public API: catalog, playgrounds, dia
 | **Buttons** | **Overlays** |
 | ![Buttons](docs/evidence/gallery-buttons-liquid-glass-light.png) | ![Overlays](docs/evidence/gallery-overlays-liquid-glass-light.png) |
 
-> **Status: 0.3.0, first published release.** Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are built and tested headless in CI only, never visually certified. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
+> **Status: 0.3.1** (0.3.0 was the first published release). Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are built and tested headless in CI only, never visually certified. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
 
 ## Quick start
 

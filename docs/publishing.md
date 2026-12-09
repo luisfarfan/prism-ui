@@ -1,7 +1,9 @@
 # Publishing to crates.io
 
-Status for 0.3.0: **published** on 2026-12-09, all six crates, from the
-`v0.3.0` tag; verified with `scripts/smoke-published.sh` on both backends.
+Status: **0.3.1 published** on 2026-12-09 (patch: `confirm` dialog
+buttons), all six crates, from the `v0.3.1` tag. 0.3.0 was published the
+same day from `v0.3.0`; both verified with `scripts/smoke-published.sh` on
+both backends.
 Publishing needs a crates.io API token (see **Credentials**). crates.io
 rate-limits *new* crates (a burst of 5): the first publication stopped at
 `prism-ui` with HTTP 429 and was retried at the time the error gave. New
