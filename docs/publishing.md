@@ -1,9 +1,11 @@
 # Publishing to crates.io
 
-Status for 0.3.0: the tag `v0.3.0` and the GitHub Release exist. Publishing
-the six crates needs a crates.io API token (see **Credentials**); the whole
-workspace passes `cargo publish --workspace --dry-run`, which verifies every
-crate against the unpublished versions of its siblings.
+Status for 0.3.0: **published** on 2026-12-09, all six crates, from the
+`v0.3.0` tag; verified with `scripts/smoke-published.sh` on both backends.
+Publishing needs a crates.io API token (see **Credentials**). crates.io
+rate-limits *new* crates (a burst of 5): the first publication stopped at
+`prism-ui` with HTTP 429 and was retried at the time the error gave. New
+versions of existing crates are not affected.
 
 ## Crates and order
 Crates are published leaf-first, because crates.io builds each one against

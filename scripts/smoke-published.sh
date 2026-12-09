@@ -79,10 +79,12 @@ RS
   # Every prism-* crate must come from the registry, not from a path.
   (cd "$dir" && cargo metadata --format-version 1 | python3 -c '
 import json, sys
-pk = [p for p in json.load(sys.stdin)["packages"] if p["name"].startswith("prism-") and not p["name"].startswith("prism-smoke")]
+pk = [p for p in json.load(sys.stdin)["packages"]
+      if p["name"].startswith("prism-") and not p["name"].startswith("prism-smoke")]
+names = sorted(p["name"] + " " + p["version"] for p in pk)
 bad = [p["name"] for p in pk if not (p["source"] or "").startswith("registry+")]
-assert len(pk) == 6 and not bad, f"expected 6 registry crates, got {[p[\"name\"] for p in pk]} (not from crates.io: {bad})"
-print("   registry crates:", ", ".join(sorted(f"{p[\"name\"]} {p[\"version\"]}" for p in pk)))')
+assert len(pk) == 6 and not bad, "expected 6 registry crates, got %s (not from crates.io: %s)" % (names, bad)
+print("   registry crates:", ", ".join(names))')
   "$WORK/target-$backend/debug/prism-smoke-$backend" "$backend"
 done
 echo "smoke-published: OK ($VERSION, gpui-pre and gpui-fast)"
