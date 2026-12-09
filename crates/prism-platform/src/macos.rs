@@ -277,6 +277,14 @@ pub(crate) fn attach_child_window(
     Ok(())
 }
 
+/// The maximum refresh rate of the screen `window` is on
+/// (`-[NSScreen maximumFramesPerSecond]`).
+pub(crate) fn display_refresh_hz(window: &gpui_kit::Window) -> Option<u32> {
+    MainThreadMarker::new()?;
+    let screen = ns_window(window).ok()?.screen()?;
+    u32::try_from(screen.maximumFramesPerSecond()).ok()
+}
+
 pub(crate) fn detach_child_window(parent: &gpui_kit::Window, child: &gpui_kit::Window) {
     if let (Ok(parent), Ok(child)) = (ns_window(parent), ns_window(child)) {
         parent.removeChildWindow(&child);

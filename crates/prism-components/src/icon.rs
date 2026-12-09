@@ -125,14 +125,34 @@ impl Symbol {
 
 type SymbolKey = (SharedString, u32, u64, [u32; 4], u32);
 
+/// Symbols kept rasterised. A screen rarely shows more than a few dozen
+/// distinct (symbol, size, color) combinations; 512 leaves room for theme
+/// switches and several windows.
+const SYMBOL_CAPACITY: usize = 512;
+
+struct CachedSymbol {
+    image: Option<Arc<RenderImage>>,
+    last_used: u64,
+}
+
+#[derive(Default)]
+struct SymbolCache {
+    entries: HashMap<SymbolKey, CachedSymbol>,
+    clock: u64,
+}
+
 thread_local! {
-    static SYMBOLS: RefCell<HashMap<SymbolKey, Option<Arc<RenderImage>>>> = RefCell::new(HashMap::new());
+    static SYMBOLS: RefCell<SymbolCache> = RefCell::new(SymbolCache::default());
 }
 
 /// Rasterises (AppKit) and decodes (GPUI) a symbol synchronously, once per
 /// key. Decoding here instead of handing `img` an `Image` avoids GPUI's
 /// asynchronous asset path, which can leave the symbol unpainted until
 /// something else redraws the view.
+///
+/// The cache is bounded and evicts the least recently used symbol, one at a
+/// time (0.2 cleared all 512 entries at once, so every visible symbol was
+/// rasterised again on the next frame).
 fn symbol_image(
     name: &SharedString,
     size: f32,
@@ -151,32 +171,53 @@ fn symbol_image(
         c.map(f32::to_bits),
         scale.to_bits(),
     );
-    let evicted = SYMBOLS.with(|cache| {
+    let (hit, evicted) = SYMBOLS.with(|cache| {
         let mut cache = cache.borrow_mut();
-        if cache.contains_key(&key) || cache.len() < 512 {
-            Vec::new()
-        } else {
-            cache.drain().filter_map(|(_, image)| image).collect()
+        cache.clock += 1;
+        let now = cache.clock;
+        if let Some(entry) = cache.entries.get_mut(&key) {
+            entry.last_used = now;
+            return (Some(entry.image.clone()), None);
         }
+        let evicted = if cache.entries.len() >= SYMBOL_CAPACITY {
+            let oldest = cache
+                .entries
+                .iter()
+                .min_by_key(|(_, e)| e.last_used)
+                .map(|(k, _)| k.clone());
+            oldest
+                .and_then(|k| cache.entries.remove(&k))
+                .and_then(|e| e.image)
+        } else {
+            None
+        };
+        (None, evicted)
     });
-    // Free the evicted sprites from the atlas, not only our references.
-    for image in evicted {
+    // Free the evicted sprite from this window's atlas, not only our reference.
+    if let Some(image) = evicted {
         let _ = window.drop_image(image);
     }
+    if let Some(hit) = hit {
+        return hit;
+    }
+    let made =
+        prism_platform::sf_symbol(name, size as f64, weight, c, scale as f64).and_then(|s| {
+            Image::from_bytes(ImageFormat::Png, s.png)
+                .to_image_data(cx.svg_renderer())
+                .ok()
+        });
     SYMBOLS.with(|cache| {
         let mut cache = cache.borrow_mut();
-        if let Some(hit) = cache.get(&key) {
-            return hit.clone();
-        }
-        let made =
-            prism_platform::sf_symbol(name, size as f64, weight, c, scale as f64).and_then(|s| {
-                Image::from_bytes(ImageFormat::Png, s.png)
-                    .to_image_data(cx.svg_renderer())
-                    .ok()
-            });
-        cache.insert(key, made.clone());
-        made
-    })
+        let last_used = cache.clock;
+        cache.entries.insert(
+            key,
+            CachedSymbol {
+                image: made.clone(),
+                last_used,
+            },
+        );
+    });
+    made
 }
 
 impl RenderOnce for Symbol {

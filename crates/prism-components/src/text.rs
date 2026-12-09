@@ -117,7 +117,6 @@ pub fn weight(w: prism_tokens::Weight) -> FontWeight {
 /// Text::new("Settings").role(TextRole::Title2)
 /// Text::new("Updated 2 min ago").tone(Tone::Secondary)
 /// ```
-#[derive(IntoElement)]
 pub struct Text {
     text: SharedString,
     role: TextRole,
@@ -183,15 +182,17 @@ impl Text {
     }
 }
 
+crate::lite::lite_element!(Text);
+
 impl RenderOnce for Text {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let style = self.role.style(cx);
         let color = self.tone.color(cx);
-        let mono = self.role == TextRole::Mono;
-        let family = if mono {
-            cx.prism().mono_font()
+        let prism = cx.prism();
+        let family = if self.role == TextRole::Mono {
+            prism.mono_font()
         } else {
-            cx.prism().ui_font()
+            prism.ui_font()
         };
         div()
             .font_family(family)

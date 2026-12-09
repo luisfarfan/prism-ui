@@ -11,7 +11,8 @@ use gpui_kit::{
 };
 use prism_materials::{Material, Placement, Realization, Resolution, SurfaceRole};
 
-use crate::diagnostics::{self, Rendered, SurfaceRecord};
+use crate::budget;
+use crate::diagnostics::{self, Rendered};
 
 /// The composited glass handle on gpui-fast; uninhabited on gpui-pre.
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
@@ -45,7 +46,6 @@ pub fn box_shadows(shadows: &[Shadow]) -> Vec<BoxShadow> {
 ///     .w(px(260.))
 ///     .child(nav)
 /// ```
-#[derive(IntoElement)]
 pub struct Surface {
     id: ElementId,
     base: Stateful<Div>,
@@ -234,11 +234,31 @@ fn corner_mask(bounds: Bounds<Pixels>, radius: Pixels, color: Rgba, window: &mut
     }
 }
 
+crate::lite::lite_element!(Surface);
+
 impl RenderOnce for Surface {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         #[allow(unused_mut)]
         let mut composed_glass: Option<AnyElement> = None;
-        let resolution = self.resolution(cx);
+        let window_handle = window.window_handle();
+        let window_id = window_handle.window_id();
+        let mut resolution = self.resolution(cx);
+        // The policy's per-window budget of in-window native materials,
+        // keyed by the surface's global id (only surfaces asking for one pay
+        // for it).
+        let budget_key = resolution
+            .in_window_native()
+            .then(|| window.with_global_id(self.id.clone(), |id, _| budget::key(id)));
+        let budget = cx.prism().settings().performance_policy.window_budget();
+        if let Some(key) = budget_key
+            && !budget::admit(window_id, key, budget)
+        {
+            resolution = resolution.over_budget(cx.prism().colors());
+        }
+        let counted = resolution.in_window_native().then_some(()).and(budget_key);
+        let hold = move |cx: &App| {
+            counted.map(|key| std::rc::Rc::new(budget::hold(window_handle, key, cx)))
+        };
         let radius = self.radius.unwrap_or_else(|| self.default_radius(cx));
         let elevation = self.elevation.unwrap_or_else(|| self.default_elevation());
         let prism = cx.prism();
@@ -279,9 +299,9 @@ impl RenderOnce for Surface {
                     },
                 ),
                 cx,
-                move |window, _| {
-                    prism_platform::CompositedBackdrop::new(kind, window)
-                        .map(std::rc::Rc::new)
+                move |window, cx| {
+                    prism_platform::CompositedBackdrop::new(kind, window, cx)
+                        .map(|backdrop| (std::rc::Rc::new(backdrop), hold(cx)))
                         .map_err(|error| {
                             diagnostics::report_native_error("composited material", &error);
                             format!("{error:#}")
@@ -289,7 +309,7 @@ impl RenderOnce for Surface {
                 },
             );
             match state.read(cx).clone() {
-                Ok(backdrop) => {
+                Ok((backdrop, _hold)) => {
                     backdrop.configure(kind, radius);
                     backdrop.set_appearance(Some(cx.prism().is_dark()));
                     composed = Some(backdrop);
@@ -322,14 +342,16 @@ impl RenderOnce for Surface {
                 ),
                 cx,
                 move |window, cx| {
-                    NativeBackdrop::new(kind, window, cx).map_err(|error| {
-                        diagnostics::report_native_error("surface backdrop", &error);
-                        format!("{error:#}")
-                    })
+                    NativeBackdrop::new(kind, window, cx)
+                        .map(|backdrop| (backdrop, hold(cx)))
+                        .map_err(|error| {
+                            diagnostics::report_native_error("surface backdrop", &error);
+                            format!("{error:#}")
+                        })
                 },
             );
             match state.read(cx).clone() {
-                Ok(backdrop) => {
+                Ok((backdrop, _hold)) => {
                     backdrop.configure(kind, radius);
                     backdrop.set_appearance(Some(cx.prism().is_dark()));
                     let view = backdrop.view();
@@ -353,15 +375,21 @@ impl RenderOnce for Surface {
                 Err(error) => rendered = Rendered::FellBack { error },
             }
         }
-        diagnostics::record_surface(SurfaceRecord {
-            id: self.id.to_string(),
-            role: resolution.role,
-            placement: resolution.placement,
-            requested: resolution.requested,
-            resolved: resolution.realization,
-            reason: resolution.reason,
-            rendered,
-        });
+        if diagnostics::needs_record(&rendered) {
+            let key = budget_key
+                .unwrap_or_else(|| window.with_global_id(self.id.clone(), |id, _| budget::key(id)));
+            diagnostics::record_surface(diagnostics::Observation {
+                window: window_id,
+                key,
+                id: &self.id,
+                role: resolution.role,
+                placement: resolution.placement,
+                requested: resolution.requested,
+                resolved: resolution.realization,
+                reason: resolution.reason,
+                rendered: &rendered,
+            });
+        }
         let has_native_view = native.is_some();
         let is_native = has_native_view || composed.is_some();
         // If the native view could not be created (headless window, test

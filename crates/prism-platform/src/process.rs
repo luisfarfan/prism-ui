@@ -19,6 +19,37 @@ pub struct ProcessSample {
     pub cpu_time: Option<Duration>,
     /// Energy billed to the process so far, in nanojoules (macOS only).
     pub energy_nj: Option<u64>,
+    /// Wakeups so far (package-idle plus interrupt wakeups, macOS only): how
+    /// often the process woke the CPU. An idle app should add almost none.
+    pub wakeups: Option<u64>,
+    /// Highest physical footprint the process reached, in bytes (macOS).
+    pub peak_footprint_bytes: Option<u64>,
+}
+
+/// Machine conditions that change performance results: a benchmark taken
+/// in Low Power Mode or under thermal pressure is not comparable.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SystemConditions {
+    /// Low Power Mode is on (macOS).
+    pub low_power: Option<bool>,
+    /// `NSProcessInfo.thermalState`: 0 nominal, 1 fair, 2 serious, 3 critical.
+    pub thermal_state: Option<u8>,
+}
+
+impl SystemConditions {
+    /// Reads the current conditions (all `None` off macOS).
+    pub fn now() -> Self {
+        #[cfg(target_os = "macos")]
+        {
+            let info = objc2_foundation::NSProcessInfo::processInfo();
+            Self {
+                low_power: Some(info.isLowPowerModeEnabled()),
+                thermal_state: Some(info.thermalState().0.clamp(0, 3) as u8),
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        Self::default()
+    }
 }
 
 impl ProcessSample {
@@ -66,6 +97,8 @@ mod imp {
             footprint_bytes: Some(info.ri_phys_footprint),
             cpu_time: cpu,
             energy_nj: Some(info.ri_billed_energy),
+            wakeups: Some(info.ri_pkg_idle_wkups + info.ri_interrupt_wkups),
+            peak_footprint_bytes: Some(info.ri_lifetime_max_phys_footprint),
         }
     }
 }
@@ -99,6 +132,8 @@ mod imp {
             footprint_bytes: None,
             cpu_time: cpu,
             energy_nj: None,
+            wakeups: None,
+            peak_footprint_bytes: None,
         }
     }
 }

@@ -7,8 +7,11 @@
 //!
 //! Applications should depend on the `prism-ui` facade instead of this crate.
 
+mod budget;
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
 mod composed;
+#[macro_use]
+mod lite;
 pub mod controls;
 pub mod diagnostics;
 pub mod display;

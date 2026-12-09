@@ -22,6 +22,7 @@ mod caps;
 mod composition;
 #[cfg(target_os = "macos")]
 mod macos;
+mod observe;
 mod process;
 mod symbols;
 mod window;
@@ -32,7 +33,8 @@ pub use caps::{
     WindowBackdropSupport,
 };
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
-pub use composition::CompositedBackdrop;
-pub use process::ProcessSample;
+pub use composition::{CompositedBackdrop, CompositionStats, MAX_STACKED_LAYERS};
+pub use observe::{SystemObserver, observe_system_changes};
+pub use process::{ProcessSample, SystemConditions};
 pub use symbols::{SymbolImage, sf_symbol};
-pub use window::{attach_child_window, detach_child_window};
+pub use window::{attach_child_window, detach_child_window, display_refresh_hz};

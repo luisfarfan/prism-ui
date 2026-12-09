@@ -7,7 +7,8 @@ use std::rc::Rc;
 use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, Window, WindowAppearance, px};
 use prism_materials::{
-    Material, MaterialContext, Placement, Resolution, SurfaceRole, WindowBackground,
+    Material, MaterialContext, PerformancePolicy, Placement, Resolution, SurfaceRole,
+    WindowBackground,
 };
 use prism_motion::{MotionRole, MotionScheme, Transition};
 use prism_platform::{AccessibilityPreferences, Capabilities};
@@ -50,6 +51,8 @@ pub struct PrismSettings {
     pub increase_contrast: Option<bool>,
     /// Use the system accent color as brand when `brand` is `None`.
     pub follow_system_accent: bool,
+    /// Where native materials are worth their cost (default Balanced).
+    pub performance_policy: PerformancePolicy,
 }
 
 impl Default for PrismSettings {
@@ -64,6 +67,7 @@ impl Default for PrismSettings {
             reduce_motion: None,
             increase_contrast: None,
             follow_system_accent: false,
+            performance_policy: PerformancePolicy::Balanced,
         }
     }
 }
@@ -86,6 +90,11 @@ impl PrismSettings {
 
     pub fn density(mut self, density: Density) -> Self {
         self.density = density;
+        self
+    }
+
+    pub fn performance_policy(mut self, policy: PerformancePolicy) -> Self {
+        self.performance_policy = policy;
         self
     }
 }
@@ -147,6 +156,16 @@ impl std::fmt::Debug for CustomLanguage {
     }
 }
 
+/// Holds the system preference observation, and the hook that forgets a
+/// closed window's diagnostics, for the app's lifetime.
+#[allow(dead_code)]
+struct SystemPreferences(
+    Option<prism_platform::SystemObserver>,
+    gpui_kit::Subscription,
+);
+
+impl gpui_kit::Global for SystemPreferences {}
+
 /// The global PRISM state. Read it with [`ActivePrism::prism`].
 #[derive(Clone, Debug)]
 pub struct Prism {
@@ -157,6 +176,10 @@ pub struct Prism {
     caps: Capabilities,
     tokens: Tokens,
     motion: MotionScheme,
+    /// The token font families as shared strings, so every `Text` clones a
+    /// reference instead of allocating its family name each frame.
+    ui_font: SharedString,
+    mono_font: SharedString,
 }
 
 impl Global for Prism {}
@@ -226,6 +249,8 @@ impl Prism {
             system_appearance,
             detected,
             caps,
+            ui_font: tokens.typography.families.ui.clone().into(),
+            mono_font: tokens.typography.families.mono.clone().into(),
             tokens,
             motion: MotionScheme::new(settings.language, a11y.reduce_motion),
         }
@@ -310,43 +335,53 @@ impl Prism {
     }
 
     /// Follows system accessibility preferences (Reduce Transparency,
-    /// Reduce Motion, Increase Contrast), accent color and appearance while
-    /// the app is running, including while it is in the background (System
-    /// Settings is frontmost when the user changes them).
+    /// Reduce Motion, Increase Contrast) and the accent color while the app
+    /// is running, including while it is in the background (System Settings
+    /// is frontmost when the user changes them).
     ///
-    /// AppKit posts no notification GPUI forwards, and gpui-base reads
-    /// reduce-motion only once at init, so PRISM re-reads the three
-    /// `NSWorkspace` flags every 500 ms (three property reads) and
-    /// re-resolves tokens only when something changed. `prism_ui::init`
-    /// installs it.
+    /// Event-driven: on macOS PRISM observes AppKit's
+    /// `NSWorkspaceAccessibilityDisplayOptionsDidChange` and
+    /// `NSSystemColorsDidChange` notifications and re-resolves tokens only
+    /// when a value changed, so an idle app does no periodic work (0.2
+    /// polled every 500 ms). Window activation and appearance observers
+    /// installed by `prism_ui::open_window` remain as a safety net. Other
+    /// platforms detect no live preference, so nothing is observed there.
+    /// `prism_ui::init` installs it; calling it again is a no-op.
     pub fn observe_system_preferences(cx: &mut App) {
-        cx.spawn(async move |cx| {
-            loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(500))
-                    .await;
-                // The task is dropped with the app, ending the loop.
-                cx.update(|cx| {
-                    let detected = Capabilities::detect();
-                    let current = cx.prism();
-                    if current.detected.accessibility != detected.accessibility
-                        || current.detected.accent_color != detected.accent_color
-                    {
-                        let appearance = appearance_of(cx.window_appearance());
-                        let next = Self::compute(
-                            current.settings,
-                            current.custom.clone(),
-                            appearance,
-                            detected,
-                        );
-                        cx.set_global(next);
-                        Self::sync_kit_theme(cx);
-                        cx.refresh_windows();
-                    }
-                });
-            }
-        })
-        .detach();
+        if cx.has_global::<SystemPreferences>() {
+            return;
+        }
+        let app = cx.to_async();
+        let observer = prism_platform::observe_system_changes(move || {
+            let task_app = app.clone();
+            app.foreground_executor()
+                .spawn(async move { task_app.update(Self::resync_preferences) })
+                .detach();
+        });
+        let closed = cx.on_window_closed(|_, id| crate::diagnostics::forget_window(id));
+        cx.set_global(SystemPreferences(observer, closed));
+    }
+
+    /// Re-reads accessibility and accent preferences; re-resolves tokens and
+    /// redraws only if one changed.
+    pub fn resync_preferences(cx: &mut App) {
+        let detected = Capabilities::detect();
+        let current = cx.prism();
+        if current.detected.accessibility == detected.accessibility
+            && current.detected.accent_color == detected.accent_color
+        {
+            return;
+        }
+        let appearance = appearance_of(cx.window_appearance());
+        let next = Self::compute(
+            current.settings,
+            current.custom.clone(),
+            appearance,
+            detected,
+        );
+        cx.set_global(next);
+        Self::sync_kit_theme(cx);
+        cx.refresh_windows();
     }
 
     pub fn settings(&self) -> &PrismSettings {
@@ -400,6 +435,7 @@ impl Prism {
             role,
             placement,
             MaterialContext {
+                policy: self.settings.performance_policy,
                 language: self.language(),
                 colors: &self.tokens.colors,
                 caps: &self.caps,
@@ -426,11 +462,11 @@ impl Prism {
     }
 
     pub fn ui_font(&self) -> SharedString {
-        self.tokens.typography.families.ui.clone().into()
+        self.ui_font.clone()
     }
 
     pub fn mono_font(&self) -> SharedString {
-        self.tokens.typography.families.mono.clone().into()
+        self.mono_font.clone()
     }
 
     pub fn radius(&self, r: f32) -> Pixels {

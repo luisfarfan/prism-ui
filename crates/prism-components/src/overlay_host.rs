@@ -17,14 +17,14 @@
 //! false: Windows, Linux, tests), [`NativeOverlay::open`] returns an error;
 //! use GPUI Kit's in-window popover/dialog there (emulated material).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui_kit::{
     AnyView, AnyWindowHandle, App, AppContext as _, Bounds, Context, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Point, Render, Size,
-    Styled, TaskExt as _, Window, WindowBackgroundAppearance, WindowBounds, WindowKind,
-    WindowOptions, actions, div, point, px,
+    Styled, Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, actions,
+    div, point, px,
 };
 use prism_materials::{Material, Placement, SurfaceRole};
 
@@ -175,10 +175,16 @@ pub fn place(
 }
 
 /// A handle to an open native overlay. Dropping it does not close it.
+///
+/// The overlay window is created asynchronously. If that fails, or the
+/// parent window closes first, the handle reports closed and
+/// [`NativeOverlay::error`] says why; it never claims an overlay is open
+/// that is not.
 #[derive(Clone)]
 pub struct NativeOverlay {
     window: Rc<Cell<Option<AnyWindowHandle>>>,
     closed: Rc<Cell<bool>>,
+    error: Rc<RefCell<Option<String>>>,
 }
 
 impl std::fmt::Debug for NativeOverlay {
@@ -227,6 +233,7 @@ impl NativeOverlay {
         let handle = Self {
             window: Rc::new(Cell::new(None)),
             closed: Rc::new(Cell::new(false)),
+            error: Rc::new(RefCell::new(None)),
         };
         let task = cx.open_window(
             WindowOptions {
@@ -253,39 +260,64 @@ impl NativeOverlay {
         );
         let slot = handle.window.clone();
         let closed = handle.closed.clone();
+        let failure = handle.error.clone();
         cx.spawn(async move |cx| {
-            let overlay = task.await?;
+            let overlay = match task.await {
+                Ok(overlay) => overlay,
+                Err(error) => {
+                    // Never report an overlay as open that does not exist.
+                    closed.set(true);
+                    crate::diagnostics::report_native_error("overlay window", &error);
+                    *failure.borrow_mut() = Some(format!("{error:#}"));
+                    return;
+                }
+            };
             let any: AnyWindowHandle = overlay.into();
             slot.set(Some(any));
             if closed.get() {
                 // Closed before the window existed.
                 cx.update(|cx| any.update(cx, |_, window, _| window.remove_window()))
                     .ok();
-                return anyhow::Ok(());
+                return;
             }
             cx.update(|cx| {
-                let _ = any.update(cx, |_, overlay_window, cx| {
-                    let _ = parent.update(cx, |_, parent_window, _| {
+                let attached = any.update(cx, |_, overlay_window, cx| {
+                    parent.update(cx, |_, parent_window, _| {
                         if let Err(error) =
                             prism_platform::attach_child_window(parent_window, overlay_window)
                         {
                             crate::diagnostics::report_native_error("overlay child window", &error);
                         }
-                    });
+                    })
                 });
+                if !matches!(attached, Ok(Ok(()))) {
+                    // The parent (or the overlay) went away while it opened.
+                    // An overlay already closed (dismissed) is no failure.
+                    if !closed.replace(true) {
+                        *failure.borrow_mut() =
+                            Some("parent window closed while the overlay opened".into());
+                    }
+                    let _ = any.update(cx, |_, window, _| window.remove_window());
+                    return;
+                }
                 if let Some(focus) = parent_focus {
                     // Restored by `OverlayRoot` on close.
                     let _ = overlay.update(cx, |root, _, _| root.parent_focus = Some(focus));
                 }
             });
-            anyhow::Ok(())
         })
-        .detach_and_log_err(cx);
+        .detach();
         Ok(handle)
     }
 
+    /// Whether the overlay is open or still opening.
     pub fn is_open(&self) -> bool {
         !self.closed.get()
+    }
+
+    /// Why the overlay could not open or stay open, if it failed.
+    pub fn error(&self) -> Option<String> {
+        self.error.borrow().clone()
     }
 
     /// Closes the overlay (no-op when already closed). Focus returns to

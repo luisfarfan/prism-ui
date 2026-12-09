@@ -1,6 +1,7 @@
-//! `ComposedGlass`: the element behind `Placement::Floating` on gpui-fast.
+//! `ComposedGlass`: the element behind every native material on gpui-fast.
 //! It places a [`CompositedBackdrop`] at its bounds and paints its child on
-//! the backdrop's own GPUI surface above the glass (ADR 0010).
+//! the GPUI surface of the backdrop's layer, above the glass (ADRs 0010,
+//! 0014).
 
 use std::rc::Rc;
 
@@ -17,7 +18,8 @@ pub(crate) struct ComposedGlass {
 
 impl Element for ComposedGlass {
     type RequestLayoutState = AnyElement;
-    type PrepaintState = ();
+    /// The surface the child was prepainted on, so paint matches it.
+    type PrepaintState = Option<gpui_kit::CompositionSurfaceId>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -46,17 +48,27 @@ impl Element for ComposedGlass {
         child: &mut AnyElement,
         window: &mut Window,
         cx: &mut App,
-    ) {
-        CompositedBackdrop::collect_released(window);
+    ) -> Option<gpui_kit::CompositionSurfaceId> {
         let clip = window.content_mask().bounds;
-        self.backdrop.set_frame(bounds, clip, window);
-        let surface = self.backdrop.content_surface();
+        let surface = match self.backdrop.set_frame(bounds, clip, window) {
+            Ok(surface) => surface,
+            Err(error) => {
+                crate::diagnostics::report_native_error("composited material frame", &error);
+                // No glass rather than content hidden under stale glass.
+                self.backdrop.abandon_frame();
+                child.prepaint(window, cx);
+                return None;
+            }
+        };
         if window
             .with_composition_surface(surface, |window| child.prepaint(window, cx))
             .is_err()
         {
+            self.backdrop.abandon_frame();
             child.prepaint(window, cx);
+            return None;
         }
+        Some(surface)
     }
 
     fn paint(
@@ -65,11 +77,14 @@ impl Element for ComposedGlass {
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
         child: &mut AnyElement,
-        _: &mut (),
+        surface: &mut Option<gpui_kit::CompositionSurfaceId>,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let surface = self.backdrop.content_surface();
+        let Some(surface) = *surface else {
+            child.paint(window, cx);
+            return;
+        };
         if window
             .with_composition_surface(surface, |window| child.paint(window, cx))
             .is_err()

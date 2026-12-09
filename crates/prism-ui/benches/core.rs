@@ -32,6 +32,7 @@ fn materials(c: &mut Criterion) {
                 SurfaceRole::Sidebar,
                 Placement::Anchored,
                 MaterialContext {
+                    policy: Default::default(),
                     language: VisualLanguage::LiquidGlass,
                     colors: &tokens.colors,
                     caps: &caps,

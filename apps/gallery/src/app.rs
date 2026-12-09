@@ -579,6 +579,10 @@ impl Gallery {
             .iter()
             .position(|d| *d == s.density)
             .unwrap_or(1);
+        let policy_ix = PerformancePolicy::ALL
+            .iter()
+            .position(|p| *p == s.performance_policy)
+            .unwrap_or(0);
         let brands: [(Option<Rgba>, &str); 7] = [
             (None, "Language default"),
             (Some(Rgba::hex(0x0A84FF)), "Blue"),
@@ -685,6 +689,30 @@ impl Gallery {
                     .selected(density_ix)
                     .on_select(|ix, _, cx| Prism::update(cx, |s| s.density = Density::ALL[ix])),
             ))
+            .child(
+                Field::new(
+                    "Performance policy",
+                    SegmentedControl::new("inspector-policy")
+                        .size(ControlSize::Small)
+                        .full_width()
+                        .options(PerformancePolicy::ALL.iter().map(|p| p.name()))
+                        .selected(policy_ix)
+                        .on_select(|ix, _, cx| {
+                            Prism::update(cx, |s| {
+                                s.performance_policy = PerformancePolicy::ALL[ix]
+                            })
+                        }),
+                )
+                .description(match s.performance_policy {
+                    PerformancePolicy::Balanced => {
+                        "Native chrome, emulated inline cards, 8 in-window native materials per window."
+                    }
+                    PerformancePolicy::Performance => {
+                        "In-window surfaces emulated; native only in overlay windows."
+                    }
+                    PerformancePolicy::VisualFidelity => "Every native material, no budget.",
+                }),
+            )
             .child(
                 Field::new("Text size", prism_ui::kit::Slider::new(&self.text_size))
                     .description(format!("{} pt base", s.text_size)),

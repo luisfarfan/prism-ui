@@ -5574,7 +5574,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prism-components"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -5588,7 +5588,7 @@ dependencies = [
 
 [[package]]
 name = "prism-gallery"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -5597,17 +5597,18 @@ dependencies = [
 
 [[package]]
 name = "prism-lab"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
+ "objc2-foundation 0.3.2",
  "prism-ui",
  "serde_json",
 ]
 
 [[package]]
 name = "prism-materials"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "prism-platform",
  "prism-tokens",
@@ -5615,18 +5616,20 @@ dependencies = [
 
 [[package]]
 name = "prism-motion"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "prism-tokens",
 ]
 
 [[package]]
 name = "prism-platform"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
+ "block2 0.6.2",
  "gpui-kit",
  "libc",
+ "log",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -5635,14 +5638,14 @@ dependencies = [
 
 [[package]]
 name = "prism-tokens"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gpui-kit-material-color",
 ]
 
 [[package]]
 name = "prism-ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "criterion",

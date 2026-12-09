@@ -42,3 +42,9 @@ name = "native_lifecycle"
 # Opens a real window; run explicitly with --test native_lifecycle.
 harness = false
 test = false
+
+[[test]]
+name = "native_stress"
+# Opens real windows; run explicitly with --test native_stress.
+harness = false
+test = false

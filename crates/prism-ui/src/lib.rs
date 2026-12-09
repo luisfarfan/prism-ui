@@ -40,7 +40,8 @@ pub use prism_tokens as tokens;
 
 pub use prism_components::*;
 pub use prism_materials::{
-    Material, Placement, Realization, Reason, Resolution, Samples, Strategy, SurfaceRole,
+    Material, PerformancePolicy, Placement, Realization, Reason, Resolution, Samples, Strategy,
+    SurfaceRole,
 };
 pub use prism_tokens::{ColorMode, ContrastLevel, Density, Rgba, VisualLanguage};
 
@@ -65,7 +66,9 @@ pub mod prelude {
         ActivePrism, CustomLanguage, Icon, IconName, NativeOverlay, OverlayOptions, Prism,
         PrismSettings, Side, Surface, Symbol, Text, TextRole, ToHsla, Tone, scroll_scope,
     };
-    pub use crate::materials::{Material, Placement, Realization, Resolution, SurfaceRole};
+    pub use crate::materials::{
+        Material, PerformancePolicy, Placement, Realization, Resolution, SurfaceRole,
+    };
     pub use crate::tokens::{ColorMode, ContrastLevel, Density, Rgba, VisualLanguage};
     pub use gpui_kit::prelude::*;
     pub use gpui_kit::{
@@ -116,6 +119,17 @@ pub fn open_window<V: Render + 'static>(
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
 ) {
     let options = window_options(title, window_size, cx);
+    open_window_with_options(options, cx, build);
+}
+
+/// [`open_window`] with explicit `WindowOptions` (start from
+/// [`window_options`] to keep PRISM's title bar and background), e.g. to
+/// pick a display or a size.
+pub fn open_window_with_options<V: Render + 'static>(
+    options: gpui_kit::WindowOptions,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
+) {
     gpui_kit::open_window(options, cx, move |window, cx| {
         window
             .observe_window_appearance(|window, cx| Prism::sync_system(window, cx))

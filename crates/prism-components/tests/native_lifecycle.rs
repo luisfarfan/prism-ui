@@ -129,6 +129,13 @@ mod lifecycle {
     }
 
     pub fn run() {
+        // A window that never gets frames (display asleep, locked session)
+        // would wait forever: fail instead of hanging CI or the lab.
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(180));
+            eprintln!("native_lifecycle: FAILED: no result after 180 s (is the display awake?)");
+            std::process::exit(1);
+        });
         gpui_kit::application().run(|cx: &mut App| {
             gpui_kit::init(cx);
             Prism::init(

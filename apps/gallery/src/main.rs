@@ -97,6 +97,8 @@ fn main() {
         settings = settings.language(l);
     }
     let (page, bench, with_backdrop, acme) = (args.page, args.bench, args.backdrop, args.acme);
+    // The Diagnostics page lists every surface, GPUI fills included.
+    prism_ui::diagnostics::set_detailed(true);
     prism_ui::run(settings, move |cx| {
         app::bind_keys(cx);
         if acme {
