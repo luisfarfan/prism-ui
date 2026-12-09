@@ -59,7 +59,10 @@ def gpu_sampler(stop, out):
 
 def run_one(binary, scenario, stack, args, tmp):
     tmp.unlink(missing_ok=True)
-    cmd = [binary, "--scenario", scenario, "--warmup", str(args.warmup),
+    # Keep the display awake: with the display asleep no frame is
+    # presented and a run never completes.
+    keep_awake = ["caffeinate", "-d", "-i"] if sys.platform == "darwin" else []
+    cmd = keep_awake + [binary, "--scenario", scenario, "--warmup", str(args.warmup),
            "--frames", str(args.frames), "--out", str(tmp)]
     if stack:
         cmd += ["--stack", stack]
@@ -103,7 +106,6 @@ METRICS = [
     ("drop@120", "dropped_120hz"),
     ("CPU %", "process.cpu_percent"),
     ("GPU %", "gpu_util_percent"),
-    ("power mW", "process.billed_power_mw"),
     ("footprint MB", "process.footprint_mb"),
     ("RSS MB", "process.resident_mb"),
 ]
@@ -117,15 +119,16 @@ def summarize(records, args):
     lines = [
         "# PRISM Lab results",
         "",
-        f"Host: {platform.platform()} · {platform.machine()} · runs per variant: {args.runs} · "
+        f"Host: {platform.platform()} · {platform.machine()} · runs requested per variant: {args.runs} · "
         f"warm-up {args.warmup} frames, measured {args.frames} frames.",
         "",
         "Values are medians across runs; `±` is the spread (max−min) across runs. "
         "`interval` is the time between presented frames (vsync-paced: 8.33 ms at "
         "120 Hz). `work` is CPU time from `render` to the end of `paint` for a frame. "
         "`drop@N` counts intervals above 1.5 refresh periods. `GPU %` is "
-        "system-wide IOAccelerator utilisation. `power` is energy the kernel billed "
-        "to the process (`proc_pid_rusage`), averaged over the steady window. "
+        "system-wide IOAccelerator utilisation. Billed energy is kept in the raw "
+        "data but not tabulated: macOS updates it lazily, so short windows are "
+        "not comparable. "
         "For `startup`, run 1 is cold (first launch after a build), later runs warm.",
         "",
     ]

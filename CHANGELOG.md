@@ -4,7 +4,41 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
-## [Unreleased]
+## [Unreleased] - 0.2.0 (not released)
+### Added
+- Backend features: every GPUI-facing crate exposes `gpui-pre` (default)
+  and `gpui-fast`, mutually exclusive (ADR 0012); `Backend::current()`.
+- `NativeOverlay`: popovers, menus, palettes, HUDs and tooltips as child
+  `PopUp` windows with real native glass over app content; placement with
+  edge flipping and display clamping, Escape/blur dismissal, focus
+  restoration (ADR 0010).
+- Window-composited native glass on gpui-fast (`CompositedBackdrop`):
+  in-window glass refracts the app content scrolling beneath it
+  (`Placement::Floating`, `Samples::AppContent`) (ADR 0011).
+- `prism_materials::Strategy` (Native Glass, Rendered Glass, Portable) with
+  availability reasons; `Placement::{OverlayWindow, Floating}`;
+  `Samples`; reasons `NeedsWindowComposition`, `NoOverlayWindows`.
+- Diagnostics registry: requested vs resolved vs rendered material per
+  surface, and native errors (no longer discarded silently).
+- `scroll_scope`: native surfaces inside a scroll container forward wheel
+  events without passing a `ScrollHandle` to each surface.
+- Live system preferences: Reduce Transparency, Reduce Motion, Increase
+  Contrast and accent changes apply while the app is in the background.
+- `CustomLanguage` + `Prism::set_custom_language`: application-defined
+  visual languages on top of a built-in one.
+- `ProcessSample` (RSS, footprint, CPU time, billed energy).
+- `prism-lab` and `scripts/lab.py`: reproducible Kit vs PRISM × gpui-pre
+  vs gpui-fast (and isolated Bezel reference) benchmarks.
+- Gallery: Native Overlays and Refraction Lab pages, material diagnostics.
+- Docs: adoption guide for existing Kit apps, ADRs 0010–0013, upstream
+  proposals, benchmark report, publishing guide.
+### Changed
+- Material Expressive derives its roles from Material 3 HCT
+  (`gpui-kit-material-color`, 2025 spec) instead of OKLCH (ADR 0013).
+- CI: actions pinned to commit SHAs with an explicit toolchain; both
+  backends on macOS, Windows and Ubuntu; cargo-deny, package dry-run,
+  semver checks, lab smoke run.
+- `Surface::scroll_passthrough` is no longer needed inside `scroll_scope`.
 
 ## [0.1.0] - 2026-12-08
 ### Added

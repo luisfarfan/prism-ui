@@ -22,7 +22,11 @@ Follow `AGENTS.md`. Steps:
 8. **Tests**: `crates/prism-components/tests/ui.rs` (click/keys, role, label,
    disabled) and add to the sheet in `tests/rendering.rs`; inspect
    `target/prism-visual/` diffs, then `PRISM_UPDATE_GOLDENS=1`.
-9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace`; on macOS
-   also `--test native_lifecycle` if you touched surfaces/materials.
+9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace` for
+   **both backends** (default, and `--no-default-features --features` with
+   every crate's `gpui-fast`, `CARGO_TARGET_DIR=target/fast`); on macOS also
+   `--test native_lifecycle` if you touched surfaces/materials. Native
+   failures go through `diagnostics::report_native_error`, never `.ok()`.
+   Performance-sensitive changes: compare with `scripts/lab.py`.
 10. **Evidence**: `scripts/capture-gallery.sh docs/evidence page:language:mode`
     for visible changes.

@@ -7,8 +7,21 @@ Third-party components used as dependencies (not vendored, not modified):
 - GPUI Kit (gpui-kit, gpui-base, gpui-component, gpui-kit-assets) and
   gpui-pre — https://github.com/longbridge/gpui-kit — Apache-2.0.
 - Lucide icons, bundled through gpui-kit-assets — https://lucide.dev — ISC.
+- gpui-fast (optional backend) — https://github.com/longbridge/gpui-kit —
+  Apache-2.0.
 - objc2, objc2-foundation, objc2-app-kit — https://github.com/madsmtm/objc2 —
   MIT.
+- gpui-kit-material-color — https://github.com/mizorewww/gpui-kit-material —
+  MIT AND Apache-2.0; its `dynamic` module is a port of Google's
+  material-color-utilities (Apache-2.0). Used for Material Expressive's HCT
+  color.
+- libc — https://github.com/rust-lang/libc — MIT OR Apache-2.0.
+
+Benchmark reference (not a dependency, not in this repository):
+
+- Bezel and bezel-gpui — https://github.com/crabtalk/bezel — MIT. Built in
+  isolation to provide variant C of docs/benchmarks-0.2.md; PRISM's lab
+  scenarios were ported to it, no Bezel code is included here.
 
 Ideas and prior art (no code copied):
 
@@ -18,6 +31,11 @@ Ideas and prior art (no code copied):
   GPUI's public `NativeView` API and Apple's public `NSGlassEffectView` /
   `NSVisualEffectView` and was written independently. gpui-macos is neither
   forked nor a dependency.
+
+SF Symbols are drawn at runtime by macOS through public AppKit API and are
+never bundled or redistributed by PRISM; their use is governed by Apple's
+SF Symbols license (Apple platforms only), which is why PRISM falls back to
+Lucide elsewhere.
 
 Apple, macOS and Liquid Glass are trademarks of Apple Inc. Material Design is
 a trademark of Google LLC. PRISM is not affiliated with either; its "Liquid
