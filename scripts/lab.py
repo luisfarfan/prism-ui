@@ -19,6 +19,7 @@ speaks the same CLI and JSON (variant C, built outside this repository).
 import argparse
 import json
 import os
+import signal
 import platform
 import re
 import statistics
@@ -69,10 +70,19 @@ def run_one(binary, scenario, stack, args, tmp):
     stop, gpu = threading.Event(), []
     t = threading.Thread(target=gpu_sampler, args=(stop, gpu), daemon=True)
     t.start()
+    # Own process group, so a timeout kills prism-lab too, not only
+    # caffeinate (an orphan would keep rendering and skew later runs).
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
     try:
-        subprocess.run(cmd, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc.wait(timeout=120)
     except subprocess.TimeoutExpired:
         print(f"  timeout: {' '.join(cmd)}", file=sys.stderr)
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
     stop.set()
     t.join()
     if not tmp.exists():
@@ -155,10 +165,13 @@ def summarize(records, args):
         if scenario == "startup":
             lines.append("")
             for (sc, var, stack, backend), rs in rows:
-                cold = rs[0].get("first_frame_ms")
-                warm = [r.get("first_frame_ms") for r in rs[1:] if r.get("first_frame_ms")]
+                # Run 0 is the cold launch; if it failed there is no cold value.
+                cold = next((r.get("first_frame_ms") for r in rs if r.get("run") == 0), None)
+                warm = [r["first_frame_ms"] for r in rs
+                        if r.get("run") != 0 and r.get("first_frame_ms")]
                 if warm:
-                    lines.append(f"- {var} {stack}/{backend}: cold {cold:.1f} ms, warm median "
+                    cold_txt = f"{cold:.1f} ms" if cold else "n/a (run 1 failed)"
+                    lines.append(f"- {var} {stack}/{backend}: cold {cold_txt}, warm median "
                                  f"{statistics.median(warm):.1f} ms")
         lines.append("")
     return "\n".join(lines)

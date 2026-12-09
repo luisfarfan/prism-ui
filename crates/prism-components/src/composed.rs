@@ -47,6 +47,7 @@ impl Element for ComposedGlass {
         window: &mut Window,
         cx: &mut App,
     ) {
+        CompositedBackdrop::collect_released(window);
         let clip = window.content_mask().bounds;
         self.backdrop.set_frame(bounds, clip, window);
         let surface = self.backdrop.content_surface();

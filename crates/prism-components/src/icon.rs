@@ -139,6 +139,7 @@ fn symbol_image(
     weight: f64,
     color: Hsla,
     scale: f32,
+    window: &mut Window,
     cx: &App,
 ) -> Option<Arc<RenderImage>> {
     let rgba = color.to_rgb();
@@ -150,13 +151,22 @@ fn symbol_image(
         c.map(f32::to_bits),
         scale.to_bits(),
     );
+    let evicted = SYMBOLS.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.contains_key(&key) || cache.len() < 512 {
+            Vec::new()
+        } else {
+            cache.drain().filter_map(|(_, image)| image).collect()
+        }
+    });
+    // Free the evicted sprites from the atlas, not only our references.
+    for image in evicted {
+        let _ = window.drop_image(image);
+    }
     SYMBOLS.with(|cache| {
         let mut cache = cache.borrow_mut();
         if let Some(hit) = cache.get(&key) {
             return hit.clone();
-        }
-        if cache.len() > 512 {
-            cache.clear();
         }
         let made =
             prism_platform::sf_symbol(name, size as f64, weight, c, scale as f64).and_then(|s| {
@@ -180,7 +190,7 @@ impl RenderOnce for Symbol {
             .map(|c| c.hsla())
             .unwrap_or_else(|| window.text_style().color);
         let scale = window.scale_factor();
-        match symbol_image(&self.name, size, self.weight, color, scale, cx) {
+        match symbol_image(&self.name, size, self.weight, color, scale, window, cx) {
             // Square box like the Lucide icon it stands in for; the
             // symbol keeps its own aspect ratio inside it.
             Some(image) => img(ImageSource::Render(image))

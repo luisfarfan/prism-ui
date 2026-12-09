@@ -288,15 +288,37 @@ impl NativeOverlay {
         !self.closed.get()
     }
 
-    /// Closes the overlay (no-op when already closed).
+    /// Closes the overlay (no-op when already closed). Focus returns to
+    /// the parent, as with Escape.
     pub fn close(&self, cx: &mut App) {
-        if self.closed.replace(true) {
+        if self.closed.get() {
             return;
         }
-        if let Some(window) = self.window.get() {
+        let Some(window) = self.window.get() else {
+            // Not created yet: `open`'s task removes it on arrival.
+            self.closed.set(true);
+            return;
+        };
+        let dismissed = window.downcast::<OverlayRoot>().is_some_and(|root| {
+            root.update(cx, |root, window, cx| {
+                root.dismiss(Dismissal::Explicit, window, cx)
+            })
+            .is_ok()
+        });
+        if !dismissed {
+            self.closed.set(true);
             let _ = window.update(cx, |_, window, _| window.remove_window());
         }
     }
+}
+
+/// Why an overlay closes.
+#[derive(Clone, Copy)]
+enum Dismissal {
+    /// Escape, `dismiss` or `NativeOverlay::close`: return to the parent.
+    Explicit,
+    /// The overlay lost key status to another window.
+    Blur,
 }
 
 /// The root view of an overlay window: a PRISM surface filling the window,
@@ -326,7 +348,21 @@ impl OverlayRoot {
         if options.dismiss_on_blur {
             subscriptions.push(cx.observe_window_activation(window, |this, window, cx| {
                 if !window.is_window_active() {
-                    this.dismiss(window, cx);
+                    this.dismiss(Dismissal::Blur, window, cx);
+                }
+            }));
+        }
+        // Close with the parent (a passive HUD or tooltip would otherwise be
+        // orphaned), and mark closed if the overlay window goes away itself.
+        {
+            let own = window.window_handle();
+            let parent_id = parent.window_id();
+            let closed = closed.clone();
+            subscriptions.push(cx.on_window_closed(move |cx, id| {
+                if id == own.window_id() {
+                    closed.set(true);
+                } else if id == parent_id && !closed.replace(true) {
+                    let _ = own.update(cx, |_, window, _| window.remove_window());
                 }
             }));
         }
@@ -347,16 +383,24 @@ impl OverlayRoot {
         }
     }
 
-    fn dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn dismiss(&mut self, how: Dismissal, window: &mut Window, cx: &mut Context<Self>) {
         if self.closed.replace(true) {
             return;
         }
         window.remove_window();
         let parent_focus = self.parent_focus.take();
         // Give the keyboard back to where it was before the overlay opened.
+        // After a blur the user chose another window: never pull the parent
+        // to the front over it, only restore focus if the parent is active.
         let _ = self.parent.update(cx, |_, parent_window, cx| {
-            parent_window.activate_window();
-            if let Some(focus) = parent_focus {
+            let restore = match how {
+                Dismissal::Explicit => {
+                    parent_window.activate_window();
+                    true
+                }
+                Dismissal::Blur => parent_window.is_window_active(),
+            };
+            if restore && let Some(focus) = parent_focus {
                 parent_window.focus(&focus, cx);
             }
         });
@@ -381,7 +425,9 @@ impl Render for OverlayRoot {
             .id("prism-overlay-root")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &DismissOverlay, window, cx| this.dismiss(window, cx)))
+            .on_action(cx.listener(|this, _: &DismissOverlay, window, cx| {
+                this.dismiss(Dismissal::Explicit, window, cx)
+            }))
             .size_full()
             .font_family(cx.prism().ui_font())
             .text_color(crate::theme::ToHsla::hsla(cx.prism().colors().text))

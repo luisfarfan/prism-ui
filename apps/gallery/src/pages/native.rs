@@ -177,7 +177,7 @@ impl Render for PopoverContent {
             .size_full()
             .child(Text::new("Rename environment").role(TextRole::Headline))
             .child(Text::secondary(
-                "Real Liquid Glass in a child window: it refracts the Gallery beneath it.",
+                "A native material in a child window (Liquid Glass on macOS 26+, vibrancy before): it samples the Gallery beneath it.",
             ))
             .child(Input::new(&self.input))
             .child(
@@ -321,7 +321,7 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
         .unwrap_or_else(|| "nothing yet".into());
     page(
         "Native Overlays",
-        "Popovers, menus, palettes, HUDs and tooltips hosted in their own native child window. Unlike in-window overlays, their Liquid Glass refracts the app content beneath them. Escape or a click outside closes them; keyboard focus returns to where it was.",
+        "Popovers, menus, palettes, HUDs and tooltips hosted in their own native child window. Unlike in-window overlays, their native material (Liquid Glass on macOS 26+, vibrancy before) samples the app content beneath them. Escape or a click outside closes them; keyboard focus returns to where it was.",
         vec![
             Banner::new(
                 if supported {

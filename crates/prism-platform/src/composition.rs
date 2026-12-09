@@ -9,12 +9,12 @@
 //! Only compiled for macOS with the `gpui-fast` backend: gpui-pre has no
 //! composition API.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use anyhow::Context as _;
 use gpui_kit::{
-    Bounds, CompositionSurfaceId, DevicePixels, Pixels, Window, WindowCompositionSurface, point,
-    size,
+    Bounds, CompositionSurfaceId, DevicePixels, Pixels, Window, WindowCompositionSurface, WindowId,
+    point, size,
 };
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -27,6 +27,12 @@ use crate::macos::BackdropView;
 /// Extra space around the glass inside its clipping host so the glass's own
 /// edge highlight and shadow are not cut into a square.
 const MARGIN: f32 = 24.0;
+
+thread_local! {
+    /// Surfaces of dropped backdrops, removed from their window's composition
+    /// tree on that window's next frame (`Drop` cannot reach the `Window`).
+    static RELEASED: RefCell<Vec<(WindowId, CompositionSurfaceId)>> = const { RefCell::new(Vec::new()) };
+}
 
 /// A native material (glass or vibrancy) composited between GPUI layers of
 /// one window.
@@ -42,6 +48,7 @@ pub struct CompositedBackdrop {
     host: Retained<NSView>,
     view: BackdropView,
     kind: Cell<BackdropKind>,
+    window: WindowId,
 }
 
 impl CompositedBackdrop {
@@ -76,7 +83,29 @@ impl CompositedBackdrop {
             host,
             view,
             kind: Cell::new(kind),
+            window: window.window_handle().window_id(),
         })
+    }
+
+    /// Removes the composition surfaces of backdrops dropped since the last
+    /// call from `window`'s composition tree. Call once per frame from any
+    /// element that composes (PRISM does it from its floating-glass element).
+    pub fn collect_released(window: &Window) {
+        let id = window.window_handle().window_id();
+        let mine: Vec<CompositionSurfaceId> = RELEASED.with(|released| {
+            let mut released = released.borrow_mut();
+            let (mine, rest): (Vec<_>, Vec<_>) = released.drain(..).partition(|(w, _)| *w == id);
+            *released = rest;
+            mine.into_iter().map(|(_, s)| s).collect()
+        });
+        if mine.is_empty() {
+            return;
+        }
+        if let Ok(composition) = window.enable_window_composition() {
+            for surface in mine {
+                let _ = composition.remove_surface(surface);
+            }
+        }
     }
 
     /// The GPUI surface the floating element's content must be painted on
@@ -154,10 +183,17 @@ impl CompositedBackdrop {
 
 impl Drop for CompositedBackdrop {
     fn drop(&mut self) {
-        // The composition tree keeps the (now invisible, empty) surface until
-        // the window closes: removing it needs the window, which is not
-        // reachable from `Drop`. Surfaces are created once per element.
+        // Removing a surface needs the window, which `Drop` cannot reach:
+        // hide it now and queue it for `collect_released` on the window's
+        // next frame. A window that closes first frees its whole tree.
         self.view.view().removeFromSuperview();
         self.hide();
+        let window = self.window;
+        let surfaces = [self.content.id(), self.native.id()];
+        let _ = RELEASED.try_with(|released| {
+            released
+                .borrow_mut()
+                .extend(surfaces.into_iter().map(|s| (window, s)));
+        });
     }
 }

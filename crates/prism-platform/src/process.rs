@@ -89,7 +89,7 @@ mod imp {
             .and_then(|s| {
                 // Fields after the parenthesised command name; utime/stime are
                 // the 14th and 15th fields of the whole line.
-                let rest = &s[s.rfind(')')? + 2..];
+                let rest = s.get(s.rfind(')')? + 2..)?;
                 let f: Vec<&str> = rest.split_whitespace().collect();
                 let ticks = f.get(11)?.parse::<u64>().ok()? + f.get(12)?.parse::<u64>().ok()?;
                 Some(Duration::from_nanos(ticks * 1_000_000_000 / hz))

@@ -92,6 +92,7 @@ jobs:
       - name: Lab smoke run (real window, every scenario, both stacks)
         if: runner.os == 'macOS'
         shell: bash
+        timeout-minutes: 15
         # Proves the lab runs on CI; hosted runners are too noisy for the
         # numbers to mean anything. Reference numbers: docs/benchmarks-0.2.md.
         run: |
@@ -99,7 +100,9 @@ jobs:
           BIN=target/release/prism-lab
           for stack in kit prism; do
             for s in $($BIN --list | awk '{print $1}'); do
-              $BIN --scenario "$s" --stack "$stack" --smoke --out target/lab-smoke.json
+              # A run with no frames presented must fail fast, not hang.
+              perl -e 'alarm shift; exec @ARGV' 60 \
+                $BIN --scenario "$s" --stack "$stack" --smoke --out target/lab-smoke.json
             done
           done
           test "$(wc -l < target/lab-smoke.json)" -eq 24
