@@ -15,12 +15,21 @@ path = "src/main.rs"
 default = ["gpui-pre"]
 gpui-pre = ["gpui-kit/gpui-pre", "prism-ui/gpui-pre"]
 gpui-fast = ["gpui-kit/gpui-fast", "prism-ui/gpui-fast"]
+# Builds this lab against the PRISM 0.2 library (scripts/lab.py --baseline):
+# leaves out what 0.2 does not have (composition stats, display refresh
+# rate, open_window_with_options).
+baseline-0-2 = []
 
 [dependencies]
 prism-ui.workspace = true
 gpui-kit = { workspace = true, features = ["component", "assets", "x11"] }
 anyhow.workspace = true
 serde_json = "1"
+
+# Run conditions (thermal state, Low Power Mode) through safe Foundation
+# API, so the PRISM 0.2 baseline build records them too.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { workspace = true, features = ["NSProcessInfo"] }
 
 [lints]
 workspace = true

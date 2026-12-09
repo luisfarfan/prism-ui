@@ -53,10 +53,14 @@ pub enum Scenario {
     Resize,
     Animation,
     Glass,
+    Glass1,
+    GlassStack,
+    GlassChurn,
+    App,
 }
 
 impl Scenario {
-    pub const ALL: [Scenario; 12] = [
+    pub const ALL: [Scenario; 16] = [
         Scenario::Idle,
         Scenario::Startup,
         Scenario::Dashboard,
@@ -69,6 +73,10 @@ impl Scenario {
         Scenario::Resize,
         Scenario::Animation,
         Scenario::Glass,
+        Scenario::Glass1,
+        Scenario::GlassStack,
+        Scenario::GlassChurn,
+        Scenario::App,
     ];
 
     pub fn name(self) -> &'static str {
@@ -85,6 +93,10 @@ impl Scenario {
             Scenario::Resize => "resize",
             Scenario::Animation => "animation",
             Scenario::Glass => "glass",
+            Scenario::Glass1 => "glass1",
+            Scenario::GlassStack => "glass-stack",
+            Scenario::GlassChurn => "glass-churn",
+            Scenario::App => "app",
         }
     }
 
@@ -102,6 +114,14 @@ impl Scenario {
             Scenario::Resize => "dashboard while the window is resized every frame",
             Scenario::Animation => "400 independently animated elements",
             Scenario::Glass => "6 material surfaces over moving content",
+            Scenario::Glass1 => "1 material surface over moving content",
+            Scenario::GlassStack => "3 overlapping material surfaces over moving content",
+            Scenario::GlassChurn => {
+                "6 material surfaces mounted/unmounted every 15 frames; then all removed: time and memory to release"
+            }
+            Scenario::App => {
+                "productivity app: material sidebar and floating toolbar, 10k-row table, streaming log"
+            }
         }
     }
 
@@ -246,6 +266,14 @@ pub struct Lab {
     meter: Rc<RefCell<Meter>>,
     frame: u64,
     done: bool,
+    /// glass-churn: the measured record and when every panel was removed.
+    teardown: Option<(serde_json::Value, std::time::Instant)>,
+    /// Window activity, Low Power Mode and thermal state seen during the
+    /// measured frames: GPUI throttles inactive or low-power windows.
+    conditions: serde_json::Value,
+    /// app: the streaming log.
+    stream: Vec<SharedString>,
+    stream_scroll: UniformListScrollHandle,
     table: Option<Entity<TableState<Rows>>>,
     tree: Option<Entity<TreeState>>,
     editor: Option<Entity<EditorState>>,
@@ -253,6 +281,42 @@ pub struct Lab {
     logs: Rc<Vec<SharedString>>,
     list_scroll: UniformListScrollHandle,
     page_scroll: ScrollHandle,
+    display_hz: Option<u32>,
+    /// Viewport size and scale during the measured frames.
+    viewport: serde_json::Value,
+    /// `--hold`: keep rendering, unmeasured, until then; then quit.
+    hold_until: Option<std::time::Instant>,
+    /// glass-churn: when PRISM first reported everything released, and
+    /// footprint samples at fixed delays after the teardown.
+    released_after: Option<Duration>,
+    release_samples: Vec<(u64, Option<f64>)>,
+}
+
+/// Low Power Mode and thermal state (0 nominal .. 3 critical), read through
+/// Foundation so every build of the lab (also the 0.2 baseline) has them.
+fn system_conditions() -> (Option<bool>, Option<u8>) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSProcessInfo, NSProcessInfoThermalState};
+        let info = NSProcessInfo::processInfo();
+        let thermal = match info.thermalState() {
+            NSProcessInfoThermalState::Nominal => 0,
+            NSProcessInfoThermalState::Fair => 1,
+            NSProcessInfoThermalState::Serious => 2,
+            _ => 3,
+        };
+        (Some(info.isLowPowerModeEnabled()), Some(thermal))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        (None, None)
+    }
+}
+
+fn footprint_mb() -> Option<f64> {
+    prism_ui::platform::ProcessSample::now()
+        .footprint_bytes
+        .map(|b| (b as f64 / 1048576.0 * 100.0).round() / 100.0)
 }
 
 impl Lab {
@@ -263,7 +327,7 @@ impl Lab {
         cx: &mut Context<Self>,
     ) -> Self {
         let scenario = args.scenario;
-        let table = (scenario == Scenario::Table)
+        let table = matches!(scenario, Scenario::Table | Scenario::App)
             .then(|| cx.new(|cx| TableState::new(table_rows(10_000), window, cx)));
         let tree = (scenario == Scenario::Tree)
             .then(|| cx.new(|cx| TreeState::new(cx).items(tree_items(10_000))));
@@ -293,6 +357,10 @@ impl Lab {
             meter,
             frame: 0,
             done: false,
+            teardown: None,
+            conditions: serde_json::Value::Null,
+            stream: Vec::new(),
+            stream_scroll: UniformListScrollHandle::new(),
             table,
             tree,
             editor,
@@ -300,18 +368,27 @@ impl Lab {
             logs,
             list_scroll: UniformListScrollHandle::new(),
             page_scroll: ScrollHandle::new(),
+            #[cfg(not(feature = "baseline-0-2"))]
+            display_hz: prism_ui::platform::display_refresh_hz(window),
+            #[cfg(feature = "baseline-0-2")]
+            display_hz: None,
+            viewport: serde_json::Value::Null,
+            hold_until: None,
+            released_after: None,
+            release_samples: Vec::new(),
         }
     }
 
-    /// Idle: after the first frame, wait 1 s, then sample CPU/power for 5 s
-    /// without requesting any frame.
+    /// Idle: after the first frame, settle 3 s, then sample CPU, wakeups and
+    /// power for 15 s without requesting any frame. `frames` must stay 1: a
+    /// redraw during the window means the stack is not idle.
     fn schedule_idle(cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let timer = cx.background_executor().clone();
-            timer.timer(Duration::from_secs(1)).await;
+            timer.timer(Duration::from_secs(3)).await;
             let a = prism_ui::platform::ProcessSample::now();
             let t = std::time::Instant::now();
-            timer.timer(Duration::from_secs(5)).await;
+            timer.timer(Duration::from_secs(15)).await;
             let b = prism_ui::platform::ProcessSample::now();
             let _ = this.update(cx, |lab, cx| {
                 let first = lab
@@ -320,7 +397,13 @@ impl Lab {
                     .first_frame
                     .map(|d| (crate::meter::ms(d) * 100.0).round() / 100.0);
                 let record = serde_json::json!({
+                    "display_hz": lab.display_hz,
                     "first_frame_ms": first,
+                    "first_frame_unix_ms": lab
+                        .meter
+                        .borrow()
+                        .first_frame
+                        .map(|d| crate::meter::unix_ms(lab.meter.borrow().started + d)),
                     "frames": lab.frame,
                     "process": crate::meter::process_delta(&a, &b, t.elapsed()),
                 });
@@ -360,6 +443,27 @@ impl Lab {
     fn step(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let f = self.frame;
         match self.args.scenario {
+            Scenario::App => {
+                if let Some(t) = &self.table {
+                    let row = ((f * 7) % 9_900) as usize;
+                    t.update(cx, |t, cx| t.scroll_to_row(row, cx));
+                }
+                let mut rng = Rng(f);
+                for k in 0..3 {
+                    let line = format!(
+                        "{} {:<5} {}: request {} handled in {} ms",
+                        f * 3 + k,
+                        rng.pick(LEVELS),
+                        rng.pick(SERVICES),
+                        rng.next() % 100_000,
+                        rng.next() % 900
+                    );
+                    self.stream.push(line.into());
+                }
+                let last = self.stream.len().saturating_sub(1);
+                self.stream_scroll
+                    .scroll_to_item(last, ScrollStrategy::Bottom);
+            }
             Scenario::Table => {
                 if let Some(t) = &self.table {
                     let row = ((f * 7) % 9_900) as usize;
@@ -403,7 +507,7 @@ impl Lab {
         let stack = self.args.stack;
         match self.args.scenario {
             Scenario::Idle | Scenario::Startup | Scenario::Dashboard | Scenario::Resize => {
-                dashboard(stack, p, self.frame).into_any_element()
+                dashboard(stack, self.args.equivalent, p, self.frame).into_any_element()
             }
             Scenario::Table => DataTable::new(self.table.as_ref().expect("table"))
                 .stripe(true)
@@ -443,11 +547,225 @@ impl Lab {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .children((0..400).map(|i| card(stack, p, i, self.frame)))
+                .children((0..400).map(|i| card(stack, self.args.equivalent, p, i, self.frame)))
                 .into_any_element(),
             Scenario::Animation => animation(p, self.frame).into_any_element(),
-            Scenario::Glass => glass(stack, p, self.frame, window, cx).into_any_element(),
+            Scenario::Glass => glass(stack, p, self.frame, &PANELS_6, |_| true).into_any_element(),
+            Scenario::Glass1 => {
+                glass(stack, p, self.frame, &PANELS_6[..1], |_| true).into_any_element()
+            }
+            Scenario::GlassStack => {
+                glass(stack, p, self.frame, &PANELS_STACKED, |_| true).into_any_element()
+            }
+            Scenario::GlassChurn => {
+                let frame = self.frame;
+                let gone = self.teardown.is_some();
+                glass(stack, p, frame, &PANELS_6, move |i| {
+                    !gone && !(frame / 15 + i as u64).is_multiple_of(3)
+                })
+                .into_any_element()
+            }
+            Scenario::App => self.app(stack, p, window, cx),
         }
+    }
+}
+
+impl Lab {
+    /// Accumulates, over the run, whether the window was ever inactive and
+    /// the worst Low Power / thermal state seen (sampled every 60 measured
+    /// frames).
+    fn observe_conditions(&mut self, window: &Window) {
+        // Only the measured frames: the window becomes key during warm-up.
+        if self.frame % 60 != 1 || self.frame <= self.args.warmup as u64 {
+            return;
+        }
+        let active = window.is_window_active();
+        let (low_power, thermal) = system_conditions();
+        let viewport = window.viewport_size();
+        self.viewport = serde_json::json!({
+            "width": viewport.width.as_f32(),
+            "height": viewport.height.as_f32(),
+            "scale": window.scale_factor(),
+        });
+        let c = &mut self.conditions;
+        if c.is_null() {
+            *c = serde_json::json!({"always_active": true, "low_power": false, "max_thermal_state": 0});
+        }
+        if !active {
+            c["always_active"] = false.into();
+        }
+        if low_power == Some(true) {
+            c["low_power"] = true.into();
+        }
+        if let Some(t) = thermal
+            && c["max_thermal_state"].as_u64().unwrap_or(0) < u64::from(t)
+        {
+            c["max_thermal_state"] = t.into();
+        }
+    }
+
+    /// A representative productivity window: a material sidebar, a floating
+    /// material toolbar over the content, a 10k-row table and a log that
+    /// streams three lines per frame.
+    fn app(
+        &mut self,
+        stack: Stack,
+        p: Palette,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let nav = div().flex().flex_col().gap_1().p_3().children(
+            [
+                "Overview",
+                "Deployments",
+                "Services",
+                "Logs",
+                "Alerts",
+                "Settings",
+            ]
+            .into_iter()
+            .map(|label| div().h(px(28.)).px_2().child(label)),
+        );
+        let sidebar: AnyElement = match stack {
+            Stack::Prism => Surface::new("app-sidebar", SurfaceRole::Sidebar)
+                .w(px(220.))
+                .h_full()
+                .child(nav)
+                .into_any_element(),
+            Stack::Kit => div()
+                .w(px(220.))
+                .h_full()
+                .bg(gpui::hsla(0., 0., 0.5, 0.08))
+                .border_r_1()
+                .border_color(p.border)
+                .child(nav)
+                .into_any_element(),
+        };
+        let tools = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_4()
+            .size_full()
+            .child("Deployments")
+            .child(
+                div()
+                    .text_color(p.muted)
+                    .child(format!("{} events", self.stream.len())),
+            );
+        let toolbar: AnyElement = match stack {
+            Stack::Prism => Surface::new("app-toolbar", SurfaceRole::Toolbar)
+                .placement(Placement::Floating)
+                .material(Material::Glass)
+                .radius(14.)
+                .size_full()
+                .child(tools)
+                .into_any_element(),
+            Stack::Kit => div()
+                .size_full()
+                .rounded(px(14.))
+                .bg(gpui::hsla(0., 0., 1., 0.6))
+                .border_1()
+                .border_color(p.border)
+                .child(tools)
+                .into_any_element(),
+        };
+        let table = DataTable::new(self.table.as_ref().expect("table")).stripe(true);
+        let lines = self.stream.clone();
+        let log = uniform_list("app-log", lines.len(), move |range, _, cx| {
+            range
+                .map(|i| row(stack, true, i, &lines[i], p, cx))
+                .collect::<Vec<_>>()
+        })
+        .track_scroll(&self.stream_scroll)
+        .size_full();
+        div()
+            .size_full()
+            .flex()
+            .child(sidebar)
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .child(div().h(px(470.)).pt(px(64.)).child(table))
+                    .child(
+                        div()
+                            .flex_1()
+                            .border_t_1()
+                            .border_color(p.border)
+                            .child(log),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .top(px(10.))
+                            .left(px(16.))
+                            .right(px(16.))
+                            .h(px(44.))
+                            .child(toolbar),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// glass-churn teardown: whether PRISM holds no composition resource.
+    /// `None` where it cannot tell (gpui-pre, PRISM 0.2 baseline).
+    fn released(&self) -> Option<bool> {
+        #[cfg(not(feature = "baseline-0-2"))]
+        if self.args.stack == Stack::Prism
+            && prism_ui::platform::Backend::current().name() == "gpui-fast"
+        {
+            let c = prism_ui::components::diagnostics::composition();
+            return Some(c.materials == 0 && c.content_layers == 0 && c.pending_release == 0);
+        }
+        None
+    }
+
+    /// glass-churn teardown: every variant samples its footprint at the
+    /// same delays (0, 1 s, 3 s after removing the panels); PRISM on
+    /// gpui-fast also reports when its own counters showed nothing held
+    /// (self-reported, resolution one frame).
+    fn check_teardown(&mut self, cx: &mut Context<Self>) {
+        let Some((record, started)) = &self.teardown else {
+            return;
+        };
+        if self.done {
+            return;
+        }
+        let elapsed = started.elapsed();
+        if self.released_after.is_none() && self.released() == Some(true) {
+            self.released_after = Some(elapsed);
+        }
+        for at in [0u64, 1000, 3000] {
+            if elapsed >= Duration::from_millis(at)
+                && !self.release_samples.iter().any(|(t, _)| *t == at)
+            {
+                self.release_samples.push((at, footprint_mb()));
+            }
+        }
+        if elapsed < Duration::from_millis(3000) {
+            return;
+        }
+        let mut record = record.clone();
+        let released = self.released();
+        let samples: serde_json::Map<String, serde_json::Value> = self
+            .release_samples
+            .iter()
+            .map(|(t, mb)| (format!("{t}ms"), (*mb).into()))
+            .collect();
+        record["release"] = serde_json::json!({
+            "observed": released.map(|_| self.released_after.is_some()),
+            "ms": self
+                .released_after
+                .map(|d| (d.as_secs_f64() * 100_000.0).round() / 100.0),
+            "footprint_mb": samples,
+        });
+        self.done = true;
+        emit(&self.args, record);
+        cx.defer(|cx| cx.quit());
     }
 }
 
@@ -461,7 +779,16 @@ impl Render for Lab {
         let body = self.body(p, window, cx);
         self.frame += 1;
         let scenario = self.args.scenario;
-        let animate = !matches!(scenario, Scenario::Idle) && !self.done;
+        self.check_teardown(cx);
+        self.observe_conditions(window);
+        if let Some(until) = self.hold_until
+            && std::time::Instant::now() >= until
+        {
+            self.hold_until = None;
+            cx.defer(|cx| cx.quit());
+        }
+        let animate =
+            !matches!(scenario, Scenario::Idle) && (!self.done || self.hold_until.is_some());
         if animate {
             window.request_animation_frame();
         }
@@ -500,13 +827,39 @@ impl Render for Lab {
 
 impl Lab {
     fn finish(&mut self, cx: &mut Context<Self>) {
-        if self.done {
+        if self.done || self.teardown.is_some() {
+            return;
+        }
+        let mut record = self.meter.borrow_mut().finish();
+        record["conditions"] = self.conditions.clone();
+        record["viewport"] = self.viewport.clone();
+        if self.args.scenario == Scenario::GlassChurn {
+            // Remove every panel, then measure how long until nothing is held.
+            self.teardown = Some((record, std::time::Instant::now()));
+            cx.notify();
             return;
         }
         self.done = true;
-        let record = self.meter.borrow_mut().finish();
+        record["display_hz"] = self.display_hz.into();
+        #[cfg(not(feature = "baseline-0-2"))]
+        {
+            let c = prism_ui::components::diagnostics::composition();
+            record["composition"] = serde_json::json!({
+                "materials": c.materials,
+                "content_layers": c.content_layers,
+                "pending_release": c.pending_release,
+            });
+        }
         emit(&self.args, record);
-        cx.defer(|cx| cx.quit());
+        if self.args.hold > 0.0 {
+            // Unmeasured from here: the runner samples memory now.
+            self.hold_until =
+                Some(std::time::Instant::now() + Duration::from_secs_f64(self.args.hold));
+            crate::meter::announce("READY");
+            cx.notify();
+        } else {
+            cx.defer(|cx| cx.quit());
+        }
     }
 }
 
@@ -546,8 +899,11 @@ fn row(
     }
 }
 
-fn card(stack: Stack, p: Palette, i: usize, frame: u64) -> AnyElement {
+fn card(stack: Stack, equivalent: bool, p: Palette, i: usize, frame: u64) -> AnyElement {
     let value = format!("{}", (i as u64 * 37 + frame) % 10_000);
+    if stack == Stack::Kit && equivalent {
+        return equivalent_card(p, i, value);
+    }
     match stack {
         Stack::Prism => Stat::new(("stat", i), format!("Metric {i}"), value)
             .delta(format!("{}%", i % 9), !i.is_multiple_of(3))
@@ -577,20 +933,93 @@ fn card(stack: Stack, p: Palette, i: usize, frame: u64) -> AnyElement {
     }
 }
 
-fn dashboard(stack: Stack, p: Palette, frame: u64) -> impl IntoElement {
+/// A Kit card with the element structure and visuals of PRISM's `Stat`
+/// (surface with shadow and hairline border, header row, value column with
+/// a colored delta), built from plain GPUI Kit elements.
+fn equivalent_card(p: Palette, i: usize, value: String) -> AnyElement {
+    let shadow = vec![
+        gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.06),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(2.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+        gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.04),
+            offset: point(px(0.), px(2.)),
+            blur_radius: px(8.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+    ];
+    let positive = !i.is_multiple_of(3);
+    div()
+        .id(("stat", i))
+        .relative()
+        .rounded(px(12.))
+        .bg(p.bg)
+        .shadow(shadow)
+        .border_1()
+        .border_color(p.border)
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .p(px(16.))
+        .child(
+            div().flex().items_center().justify_between().child(
+                div()
+                    .font_family(".SystemUIFont")
+                    .text_size(px(12.))
+                    .line_height(px(16.))
+                    .text_color(p.muted)
+                    .child(format!("Metric {i}")),
+            ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .justify_between()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .font_family(".SystemUIFont")
+                                .text_size(px(22.))
+                                .line_height(px(28.))
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .child(value),
+                        )
+                        .child(
+                            div()
+                                .font_family(".SystemUIFont")
+                                .text_size(px(12.))
+                                .line_height(px(16.))
+                                .text_color(if positive { p.accent } else { p.muted })
+                                .child(format!("{}%", i % 9)),
+                        ),
+                ),
+        )
+        .into_any_element()
+}
+
+fn dashboard(stack: Stack, equivalent: bool, p: Palette, frame: u64) -> impl IntoElement {
     div()
         .size_full()
         .p_4()
         .flex()
         .flex_col()
         .gap_3()
-        .child(
+        .child(div().flex().flex_wrap().gap_3().children((0..48).map(|i| {
             div()
-                .flex()
-                .flex_wrap()
-                .gap_3()
-                .children((0..48).map(|i| div().w(px(190.)).child(card(stack, p, i, frame)))),
-        )
+                .w(px(190.))
+                .child(card(stack, equivalent, p, i, frame))
+        })))
         .child(div().flex().flex_col().children((0..12).map(|i| {
             div()
                 .h(px(26.))
@@ -643,48 +1072,61 @@ fn stripes(p: Palette, frame: u64) -> impl IntoElement {
         }))
 }
 
+/// Panel positions (x, y) for the glass scenarios: six apart, or three
+/// overlapping (each one covers part of the previous one).
+const PANELS_6: [(f32, f32); 6] = [
+    (40., 60.),
+    (440., 60.),
+    (840., 60.),
+    (40., 400.),
+    (440., 400.),
+    (840., 400.),
+];
+const PANELS_STACKED: [(f32, f32); 3] = [(120., 80.), (300., 200.), (480., 320.)];
+
 fn glass(
     stack: Stack,
     p: Palette,
     frame: u64,
-    _window: &mut Window,
-    _cx: &mut Context<Lab>,
+    positions: &[(f32, f32)],
+    shown: impl Fn(usize) -> bool,
 ) -> impl IntoElement {
-    let panels = (0..6).map(move |i| {
-        let pos = (
-            px(40. + (i % 3) as f32 * 400.),
-            px(60. + (i / 3) as f32 * 340.),
-        );
-        let content = div()
-            .size_full()
-            .p_4()
-            .child(format!("panel {i}"))
-            .child(div().text_sm().child(format!("frame {frame}")));
-        let panel: AnyElement = match stack {
-            Stack::Prism => Surface::new(("lab-glass", i as usize), SurfaceRole::Card)
-                .placement(Placement::Floating)
-                .material(Material::Glass)
-                .radius(18.)
+    let panels = positions
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| shown(*i))
+        .map(move |(i, &(x, y))| {
+            let content = div()
                 .size_full()
-                .child(content)
-                .into_any_element(),
-            Stack::Kit => div()
-                .size_full()
-                .rounded(px(18.))
-                .bg(gpui::hsla(0., 0., 1., 0.35))
-                .border_1()
-                .border_color(p.border)
-                .child(content)
-                .into_any_element(),
-        };
-        div()
-            .absolute()
-            .left(pos.0)
-            .top(pos.1)
-            .w(px(360.))
-            .h(px(300.))
-            .child(panel)
-    });
+                .p_4()
+                .child(format!("panel {i}"))
+                .child(div().text_sm().child(format!("frame {frame}")));
+            let panel: AnyElement = match stack {
+                Stack::Prism => Surface::new(("lab-glass", i), SurfaceRole::Card)
+                    .placement(Placement::Floating)
+                    .material(Material::Glass)
+                    .radius(18.)
+                    .size_full()
+                    .child(content)
+                    .into_any_element(),
+                Stack::Kit => div()
+                    .size_full()
+                    .rounded(px(18.))
+                    .bg(gpui::hsla(0., 0., 1., 0.35))
+                    .border_1()
+                    .border_color(p.border)
+                    .child(content)
+                    .into_any_element(),
+            };
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(360.))
+                .h(px(300.))
+                .child(panel)
+        })
+        .collect::<Vec<_>>();
     div()
         .size_full()
         .relative()

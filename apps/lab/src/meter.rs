@@ -14,9 +14,11 @@ pub struct Meter {
     frames_seen: usize,
     last_present: Option<Instant>,
     render_start: Option<Instant>,
-    /// Interval between consecutive frames (presentation cadence).
+    /// Interval between the ends of consecutive frames' paint (paint
+    /// cadence on the main thread; not on-glass presentation).
     intervals: Vec<f64>,
-    /// CPU time from `render` to the end of `paint` (work per frame).
+    /// Main-thread wall time from the lab view's `render` to the end of its
+    /// `paint` (excludes scene encoding, presentation, GPU and WindowServer).
     work: Vec<f64>,
     steady_start: Option<(Instant, ProcessSample)>,
     pub result: Option<Value>,
@@ -53,6 +55,8 @@ impl Meter {
         self.frames_seen += 1;
         if self.frames_seen == self.warmup + 1 {
             self.steady_start = Some((now, ProcessSample::now()));
+            // The runner averages system-wide GPU samples between these.
+            announce("STEADY");
         }
         if self.frames_seen > self.warmup + 1 {
             if let Some(last) = self.last_present {
@@ -69,15 +73,25 @@ impl Meter {
     pub fn finish(&mut self) -> Value {
         let end = (Instant::now(), ProcessSample::now());
         let (t0, s0) = self.steady_start.unwrap_or(end);
-        let process = process_delta(&s0, &end.1, end.0 - t0);
+        let mut process = process_delta(&s0, &end.1, end.0 - t0);
+        // Exact: CPU time of all threads over the measured frames.
+        if let (Some(a), Some(b)) = (s0.cpu_time, end.1.cpu_time)
+            && !self.intervals.is_empty()
+        {
+            process["cpu_ms_per_frame"] =
+                round(ms(b.saturating_sub(a)) / self.intervals.len() as f64).into();
+        }
         let v = json!({
             "first_frame_ms": self.first_frame.map(|d| round(ms(d))),
+            "first_frame_unix_ms": self.first_frame.map(|d| unix_ms(self.started + d)),
             "warmup_frames": self.warmup,
             "frames": self.intervals.len(),
             "interval_ms": stats(&self.intervals),
             "work_ms": stats(&self.work),
             "dropped_60hz": dropped(&self.intervals, 1000.0 / 60.0),
             "dropped_120hz": dropped(&self.intervals, 1000.0 / 120.0),
+            "missed_vsyncs_60hz": missed(&self.intervals, 1000.0 / 60.0),
+            "missed_vsyncs_120hz": missed(&self.intervals, 1000.0 / 120.0),
             "process": process,
         });
         self.result = Some(v.clone());
@@ -110,6 +124,33 @@ pub fn dropped(intervals: &[f64], period_ms: f64) -> usize {
     intervals.iter().filter(|i| **i > period_ms * 1.5).count()
 }
 
+/// Refresh periods skipped in total: an interval of n periods missed n - 1.
+pub fn missed(intervals: &[f64], period_ms: f64) -> usize {
+    intervals
+        .iter()
+        .map(|i| ((i / period_ms).round() as usize).saturating_sub(1))
+        .sum()
+}
+
+/// Prints a protocol line for the runner (`scripts/lab.py`).
+pub fn announce(what: &str) {
+    use std::io::Write as _;
+    let mut out = std::io::stdout();
+    let _ = writeln!(out, "{what}");
+    let _ = out.flush();
+}
+
+/// `instant` as milliseconds since the Unix epoch (for launch latency, which
+/// the runner measures from before it spawns the process).
+pub fn unix_ms(instant: Instant) -> f64 {
+    let now = std::time::SystemTime::now();
+    let ago = Instant::now().saturating_duration_since(instant);
+    (now - ago)
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| round(d.as_secs_f64() * 1000.0))
+        .unwrap_or(0.0)
+}
+
 pub fn process_delta(a: &ProcessSample, b: &ProcessSample, wall: Duration) -> Value {
     let wall_s = wall.as_secs_f64().max(1e-9);
     let cpu = match (a.cpu_time, b.cpu_time) {
@@ -120,8 +161,21 @@ pub fn process_delta(a: &ProcessSample, b: &ProcessSample, wall: Duration) -> Va
         (Some(x), Some(y)) => Some(round(y.saturating_sub(x) as f64 / 1e6 / wall_s)),
         _ => None,
     };
+    #[cfg(not(feature = "baseline-0-2"))]
+    let (wakeups_per_s, peak) = (
+        match (a.wakeups, b.wakeups) {
+            (Some(x), Some(y)) => Some(round(y.saturating_sub(x) as f64 / wall_s)),
+            _ => None,
+        },
+        b.peak_footprint_bytes.map(|x| round(x as f64 / 1048576.0)),
+    );
+    // PRISM 0.2's sampler has neither counter.
+    #[cfg(feature = "baseline-0-2")]
+    let (wakeups_per_s, peak): (Option<f64>, Option<f64>) = (None, None);
     json!({
         "wall_s": round(wall_s),
+        "wakeups_per_s": wakeups_per_s,
+        "peak_footprint_mb": peak,
         "cpu_percent": cpu,
         "billed_power_mw": power_mw,
         "resident_mb": b.resident_bytes.map(|x| round(x as f64 / 1048576.0)),
@@ -145,5 +199,6 @@ mod tests {
         assert_eq!(s["max"], 100.0);
         assert_eq!(dropped(&[8.0, 16.7, 30.0], 1000.0 / 60.0), 1);
         assert_eq!(dropped(&[8.0, 16.7, 30.0], 1000.0 / 120.0), 2);
+        assert_eq!(missed(&[8.3, 16.7, 50.0], 1000.0 / 120.0), 6);
     }
 }
