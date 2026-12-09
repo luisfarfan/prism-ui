@@ -1,26 +1,56 @@
-# PRISM UI
+<div align="center">
 
-**A native, adaptive design system for Rust desktop apps built with
-[GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridge/gpui-kit).**
-No WebView, no HTML/CSS, no private Apple APIs, no forks.
+# ◇ PRISM UI
 
-PRISM gives a GPUI app semantic tokens, four visual languages, an adaptive
-material engine that uses **real Liquid Glass on macOS 26+** where it is
-physically possible (and says so honestly where it isn't), springs and
-reduced-motion-aware transitions, and a catalog of accessible components, all
-browsable in **PRISM Gallery**, a native Storybook built only from PRISM's
-public API.
+### A native, adaptive design system for Rust desktop apps
 
-![Gallery: Liquid Glass sidebar over the desktop](docs/evidence/gallery-materials-liquid-glass-dark.png)
+Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridge/gpui-kit). **Real Liquid Glass on macOS 26+.** No WebView, no HTML/CSS, no private APIs, no forks.
 
-| Liquid Glass · light | Material Expressive · light | Professional · dark |
-|---|---|---|
-| ![](docs/evidence/gallery-dashboard-liquid-glass-light.png) | ![](docs/evidence/gallery-dashboard-material-light.png) | ![](docs/evidence/gallery-dashboard-professional-dark.png) |
+[![CI](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml)
+![Rust](https://img.shields.io/badge/rust-1.100%2B-orange?logo=rust)
+![Status](https://img.shields.io/badge/status-0.1.0%20pre--release-blueviolet)
+![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
+![macOS](https://img.shields.io/badge/macOS-verified-success?logo=apple)
+![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-not%20yet%20run-lightgrey)
 
-> Status: **0.1.0, pre-release.** Certified only on macOS 27.2.1 / Apple
-> Silicon. Windows and Linux are implemented and have CI jobs but have not
-> been executed. See [platform matrix](docs/platform-matrix.md) and
-> [limitations](docs/limitations.md).
+<img src="docs/evidence/gallery-materials-liquid-glass-dark.png" alt="PRISM Gallery: native Liquid Glass sidebar and card refracting the desktop" width="100%">
+
+<sub>Real screenshot: the sidebar and the card are <code>NSGlassEffectView</code>, refracting what is behind the window.</sub>
+
+</div>
+
+---
+
+## Why PRISM
+
+- 🪟 **Honest materials.** You ask for *Glass*; the Adaptive Material Engine picks native Liquid Glass, native vibrancy, emulated translucency or solid, and tells you which one you got and why. Nothing emulated is ever labelled native.
+- 🎨 **Four visual languages, one API.** Liquid Glass, Material Expressive, Professional and Minimal are token sets. Switch at runtime; component state survives.
+- 🌗 **Light, dark, system, brand colours.** OKLCH tonal palettes with a WCAG contrast gate in the tests (4.5:1, 7:1 in high contrast).
+- ♿ **Accessible by default.** Roles, names and states on every control, keyboard focus rings, Reduce Motion / Transparency / Increase Contrast.
+- 🌀 **Motion that feels native.** Springs and curves per language, reduced-motion aware.
+- 🧪 **Tested like a product.** Behaviour and accessibility tests, pixel goldens for every language × mode, a native lifecycle soak, benchmarks.
+
+## Four languages
+
+| Liquid Glass | Material Expressive |
+|:---:|:---:|
+| ![Liquid Glass dashboard](docs/evidence/gallery-dashboard-liquid-glass-light.png) | ![Material Expressive dashboard](docs/evidence/gallery-dashboard-material-light.png) |
+| **Professional** | **Minimal** |
+| ![Professional dashboard, dark](docs/evidence/gallery-dashboard-professional-dark.png) | ![Minimal dashboard](docs/evidence/gallery-dashboard-minimal-light.png) |
+
+## PRISM Gallery
+
+A native Storybook built only from PRISM's public API: catalog, playgrounds, diagnostics, token viewer and four example apps.
+
+| Workspace | Settings |
+|:---:|:---:|
+| ![Workspace example](docs/evidence/gallery-workspace-liquid-glass-dark.png) | ![Settings example](docs/evidence/gallery-settings-material-dark.png) |
+| **Secrets** | **Developer tools** |
+| ![Secrets example](docs/evidence/gallery-secrets-professional-light.png) | ![Developer tools](docs/evidence/gallery-developer-minimal-dark.png) |
+| **Buttons** | **Overlays** |
+| ![Buttons](docs/evidence/gallery-buttons-liquid-glass-light.png) | ![Overlays](docs/evidence/gallery-overlays-liquid-glass-light.png) |
+
+> **Status: 0.1.0, pre-release.** Verified on macOS 27.2.1 / Apple Silicon only. Windows and Linux are implemented and have CI jobs but have not been run. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
 
 ## Quick start
 
