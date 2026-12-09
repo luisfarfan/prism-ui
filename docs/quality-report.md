@@ -9,17 +9,27 @@ gpui-fast 0.1.22 (`CARGO_TARGET_DIR=target/fast`).
 | `cargo fmt --all --check` | pass | — |
 | `cargo clippy --workspace --all-targets -D warnings` | pass, 0 warnings | pass, 0 warnings |
 | `cargo test --workspace` | pass, every suite (prism-tokens 19 tests) | pass, same counts |
-| `native_lifecycle` | **not re-run for 0.2**: the session's screen locked and the test, which needs frames presented, stalled; re-run before merge (CI runs it on macos-15) | same |
+| `native_lifecycle` | pass: 600 frames, 1250 native renders, RSS +0.4 MB | pass, RSS +0.5 MB |
 | `cargo deny check` | advisories, bans, licenses, sources ok | — |
 | `cargo package` dry-run | prism-tokens, prism-platform package; crates depending on unpublished siblings package once those are on crates.io (see [publishing.md](publishing.md)) | — |
 | Comparative lab | 232 runs, see [benchmarks-0.2.md](benchmarks-0.2.md) | same |
 
-Visual evidence taken by real window capture: Token Playground with SF
-Symbols (`evidence/0.2/gallery-playground-pre.png`), HCT before/after, glass
-composition on gpui-fast. Overlay placement for popover, menu, palette,
-tooltip and HUD is recorded from the window server
-(`evidence/0.2/overlay-windows-pre.txt`); their screenshots, the live Reduce
-Transparency toggle and the VoiceOver pass are pending (screen locked).
+Visual and interactive evidence from real capture and live input (Computer
+Use, macOS accessibility API), all under `evidence/0.2/`:
+- Token Playground with SF Symbols, the Acme custom language, and dark mode
+  (`gallery-playground-*.png`); HCT before and after; glass composition on
+  gpui-fast.
+- All five overlay roles (`overlay-*-pre.png`). Popover text input, Escape,
+  click-outside dismissal, menu choice and focus return were driven live.
+  A menu on the secondary display (`overlay-menu-secondary-display-pre.png`).
+- Wheel scrolling over native glass on both backends
+  (`scroll-over-native-*`). Live Reduce Transparency toggle
+  (`live-reduce-transparency-on-fast.jpg`; setting restored afterwards).
+- Accessibility tree via the macOS AX API. That check found unlabelled
+  overlay menu and palette rows, now fixed. No spoken VoiceOver pass.
+- Defects found and fixed during capture: SF Symbols painting late, the
+  status banner clipping instead of wrapping, extra space in the menu, and
+  stale "Liquid Glass" copy.
 
 ---
 

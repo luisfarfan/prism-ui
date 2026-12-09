@@ -72,7 +72,7 @@ fn open_menu(
     window: &mut Window,
     cx: &mut Context<Gallery>,
 ) {
-    let options = OverlayOptions::new(SurfaceRole::Menu, anchor, size(px(220.), px(196.)))
+    let options = OverlayOptions::new(SurfaceRole::Menu, anchor, size(px(220.), px(172.)))
         .side(side)
         .title("Actions");
     let gallery = cx.entity().downgrade();
@@ -217,6 +217,8 @@ impl Render for MenuContent {
                 let gallery = self.gallery.clone();
                 div()
                     .id(SharedString::from(format!("menu-{label}")))
+                    .role(gpui_kit::Role::MenuItem)
+                    .aria_label(label)
                     .flex()
                     .items_center()
                     .gap(px(8.))
@@ -259,6 +261,8 @@ impl Render for PaletteContent {
                 let gallery = self.gallery.clone();
                 div()
                     .id(SharedString::from(format!("palette-{}", p.slug())))
+                    .role(gpui_kit::Role::Button)
+                    .aria_label(p.title())
                     .flex()
                     .items_center()
                     .gap(px(10.))
@@ -365,7 +369,7 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
                         )),
                     )
                     .child(Text::secondary(format!("Last choice: {choice}"))),
-                r#"OverlayOptions::new(SurfaceRole::Menu, anchor, size(px(220.), px(196.)))"#,
+                r#"OverlayOptions::new(SurfaceRole::Menu, anchor, size(px(220.), px(172.)))"#,
                 cx,
             ),
             story(

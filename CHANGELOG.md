@@ -23,8 +23,7 @@ break the API.
 - `scroll_scope`: native surfaces inside a scroll container forward wheel
   events without passing a `ScrollHandle` to each surface.
 - Live system preferences: Reduce Transparency, Reduce Motion, Increase
-  Contrast and accent are re-read every 500 ms, also in the background
-  (live toggle not yet verified, see limitations.md).
+  Contrast and accent are re-read every 500 ms, also in the background.
 - `CustomLanguage` + `Prism::set_custom_language`: application-defined
   visual languages on top of a built-in one.
 - `ProcessSample` (RSS, footprint, CPU time, billed energy).
@@ -40,6 +39,14 @@ break the API.
   with an explicit toolchain; both backends on macOS, Windows and Ubuntu;
   cargo-deny, package dry-run, semver checks, lab smoke run.
 - `Surface::scroll_passthrough` is no longer needed inside `scroll_scope`.
+
+### Fixed
+- `Banner` titles wrap instead of widening the banner past its container.
+- `Symbol` paints on the first frame (synchronous decode, cached).
+- Native overlays: close with their parent, restore focus on `close()`, and
+  a blur no longer brings the parent in front of the window the user chose.
+- gpui-fast: composited surfaces are removed from the composition tree when
+  dropped.
 
 ## [0.1.0] - 2026-12-08
 ### Added

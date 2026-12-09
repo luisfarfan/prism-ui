@@ -17,24 +17,24 @@ row was certified on.
 | Native Liquid Glass (`NSGlassEffectView`) for anchored chrome | **Certified** | n/a (API absent) → vibrancy | n/a | n/a |
 | Native vibrancy (`NSVisualEffectView`) | **Certified** | Implemented | n/a | n/a |
 | Rounded native glass (corner radius + masks) | **Certified** | Implemented | n/a | n/a |
-| Native view lifecycle (mount/reconfigure/unmount, 600 frames) | **Certified** for 0.1; not re-run for 0.2 (session locked) | Implemented | n/a | n/a |
+| Native view lifecycle (mount/reconfigure/unmount, 600 frames) | **Certified** (pre, fast; +0.4 / +0.5 MB RSS after warm-up) | Implemented | n/a | n/a |
 | Glass appearance follows app light/dark override | **Certified** | Implemented | n/a | n/a |
 | Window background: transparent (macOS) / Mica, Mica Alt (Win 11 22H2+) / blur (KDE Wayland) | **Certified** (transparent) | Implemented | Implemented; Mica assumed available, GPUI ignores it before 22H2 | Implemented (KDE Wayland blur only) |
-| Native overlay windows (`NativeOverlay`: popover, menu, palette, HUD, tooltip) with glass over app content | Popover **Certified** (screenshots, pre and fast); menu, palette, HUD, tooltip: placement recorded from the window server (pre), no screenshots yet | Implemented (vibrancy) | Emulated, labelled (`NoOverlayWindows`) | Emulated, labelled |
-| Overlay focus restore, Escape, outside-click/blur dismissal, text input in overlay | Implemented; not recorded as verified | Implemented | n/a | n/a |
-| Overlay placement on a secondary display | Unit-tested only (one display on the certification machine) | same code | n/a | n/a |
+| Native overlay windows (`NativeOverlay`: popover, menu, palette, HUD, tooltip) with glass over app content | **Certified** on pre (all five roles); popover also on fast | Implemented (vibrancy) | Emulated, labelled (`NoOverlayWindows`) | Emulated, labelled |
+| Overlay focus restore, Escape, outside-click/blur dismissal, text input in overlay | **Certified** on pre (driven live); IME not exercised | Implemented | n/a | n/a |
+| Overlay placement on a secondary display | **Certified** on pre (menu on the built-in display beside an external one) | same code | n/a | n/a |
 | GPUI Kit's own in-window popups (Select, menus, Dialog) | Emulated translucency, labelled | Emulated | Emulated | Emulated |
 | In-window glass refracting app content (`Placement::Floating`) | **Certified** on fast (window composition); emulated + labelled on pre | fast: Implemented (vibrancy) | Emulated | Emulated |
 | Rendered Glass (shader refraction) | Upstream blocked (no renderer hook in official GPUI) | — | — | — |
-| Scroll over native surfaces (`scroll_scope`) | Implemented; not visually verified | Implemented | n/a | n/a |
+| Scroll over native surfaces (`scroll_scope`) | **Certified** (pre, fast; real wheel input) | Implemented | n/a | n/a |
 | Material diagnostics: requested / resolved / rendered, native errors | **Certified** | same code | same code | same code |
-| Reduce Transparency / Reduce Motion / Increase Contrast detection, live while in background | Detection **Certified**; live re-read every 500 ms implemented, live toggle not yet verified | Implemented | Not detected (defaults off; app overrides via `PrismSettings`) | Not detected (defaults off; app overrides via `PrismSettings`) |
+| Reduce Transparency / Reduce Motion / Increase Contrast detection, live while in background | **Certified** (live Reduce Transparency toggle with the app in the background, fast; same code on pre) | Implemented | Not detected (defaults off; app overrides via `PrismSettings`) | Not detected (defaults off; app overrides via `PrismSettings`) |
 | System accent color | **Certified** | Implemented | Not detected → brand default | Not detected → brand default |
 | Four visual languages × light/dark (Material Expressive via Material 3 HCT) | **Certified** (goldens + screenshots) | same code | not recorded | not recorded |
 | SF Symbols (`Symbol`, optional, Lucide fallback) | **Certified** | Implemented (macOS 11+) | Lucide fallback | Lucide fallback |
 | Both GPUI backends build, lint and test | **Certified** locally | Compile-only (CI, macos-15) | Compile-only (CI) | Compile-only (CI) |
 | Keyboard, focus, roles, accessible names (AccessKit metadata) | **Certified** in headless tests | same code | same code | same code |
-| VoiceOver end-to-end | Not yet verified | — | — | — |
+| VoiceOver end-to-end | AX tree, AXPress and AXValue verified live; spoken pass not run | — | — | — |
 | Pixel goldens | **Certified** (Metal offscreen) | — | not recorded | not recorded |
 
 Cross-compilation from macOS: `prism-tokens` and `prism-motion` check for

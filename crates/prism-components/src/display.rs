@@ -770,6 +770,8 @@ impl RenderOnce for Banner {
                     .flex()
                     .flex_col()
                     .flex_1()
+                    // Let long titles wrap instead of widening the banner.
+                    .min_w_0()
                     .gap(px(2.0))
                     .child(
                         div()

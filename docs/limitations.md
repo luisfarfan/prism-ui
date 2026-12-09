@@ -15,32 +15,34 @@ Evidence paths are under `docs/evidence/0.2/` unless noted.
 | 3 | Rounded native hole needs a solid backing | **RESOLVED** on gpui-fast and in overlay windows; **MITIGATED** on gpui-pre |
 | 4 | macOS < 26 not run | **MITIGATED** |
 | 5 | Windows and Linux not run | **MITIGATED** |
-| 6 | VoiceOver not verified end to end | **NOT VERIFIED** (no status change: the pass is pending) |
+| 6 | VoiceOver not verified end to end | **MITIGATED** (macOS accessibility tree verified live; spoken VoiceOver pass not run) |
 | 7 | Kit widgets less language-specific | **MITIGATED** |
 | 8 | Material Expressive uses OKLCH, not HCT | **RESOLVED** |
 | 9 | Frame-time outliers | **MITIGATED** (steady state ≤ 13.1 ms p99; warm-up spikes are GPUI first-use work) |
 | 10 | GPUI Kit pinned exactly | **MITIGATED** (policy) |
 | 11 | Lucide icons, not SF Symbols | **RESOLVED** (optional `Symbol`) |
-| 12 | Native surfaces block scroll | **MITIGATED** (fix implemented on both backends, not yet visually verified) + upstream proposal |
-| 13 | Accessibility changes apply on activation | **MITIGATED** (live re-read implemented; live toggle not yet verified) |
+| 12 | Native surfaces block scroll | **RESOLVED** (wheel over native glass scrolls the page, verified on both backends) + upstream proposal |
+| 13 | Accessibility changes apply on activation | **RESOLVED** (live Reduce Transparency toggle verified with the app in the background) |
 
 ## Details
 
 ### 1. Overlays — RESOLVED (PRISM overlays)
 `NativeOverlay` opens popovers, menus, palettes, HUDs and tooltips as
 child `PopUp` windows whose `NSGlassEffectView` samples the app content
-beneath them (ADR 0010). Evidence: popover screenshots on both backends
-(`gallery-native-popover-pre.png`, `gallery-native-popover-fast.png`,
-`gallery-native-popover-light-pre.png`, `spike-overlay-window-pre.png`) and
-the window-server placement of all five roles on gpui-pre
-(`overlay-windows-pre.txt`). Screenshots of the other roles and a recorded
-check of Escape, blur dismissal, focus restoration and IME are still
-pending.
+beneath them (ADR 0010). Evidence: screenshots of all five roles on
+gpui-pre (`overlay-{popover,menu,palette,tooltip,hud}-pre.png`), the popover
+on gpui-fast (`gallery-native-popover-fast.png`) and window-server placement
+(`overlay-windows-pre.txt`). Driven live on gpui-pre through the macOS
+accessibility API and real input: text typed into the popover field,
+Escape and a click outside both close it, a menu choice reaches the Gallery,
+and the Gallery window is key again after each dismissal. IME composition
+was not exercised.
 *Remains:* popups drawn by GPUI Kit widgets themselves (Select dropdowns,
 Kit context menus, Kit `Dialog`/`Sheet`) are in-window and still use the
-labelled emulation (ADR 0003). Multi-display placement is unit-tested
-(`stays_on_a_secondary_display`) but the certification machine has one
-display.
+labelled emulation (ADR 0003). Multi-display: with the Gallery on the
+secondary (built-in) display, the menu opened on that display under its
+button (`overlay-menu-secondary-display-pre.png`); also unit-tested
+(`stays_on_a_secondary_display`).
 
 ### 2. In-window refraction — RESOLVED on gpui-fast / UPSTREAM BLOCKED elsewhere
 On gpui-fast, PRISM composites native glass into the window through GPUI
@@ -75,11 +77,14 @@ there; accessibility
 preferences and accent color are not detected there (apps can set them via
 `PrismSettings`).
 
-### 6. VoiceOver end to end — NOT VERIFIED
+### 6. VoiceOver end to end — MITIGATED
 Roles, accessible names, focus order and keyboard operation are checked in
-headless tests (AccessKit metadata). A VoiceOver / Accessibility Inspector
-pass on a real session is still pending; until it runs this limitation
-stands as in 0.1.
+headless tests (AccessKit metadata). In a live session the macOS
+accessibility API (what VoiceOver reads) exposes the Gallery's navigation
+as tab buttons, the popover's field and buttons, and the menu's items as
+`AXMenuItem`s; `AXPress` on a menu item and setting a field's `AXValue`
+work. That check found and fixed unlabelled menu and palette rows. A spoken
+VoiceOver pass has not been run.
 
 ### 7. Kit widgets — MITIGATED
 Kit widgets follow PRISM colors, radius, fonts, density and contrast (ADR
@@ -111,22 +116,26 @@ Symbols license) and falls back to the Lucide icon elsewhere or when the
 symbol does not exist. Lucide remains the default `Icon`. Evidence: Token
 Playground capture (`gallery-playground-pre.png`).
 
-### 12. Scroll over native surfaces — MITIGATED
+### 12. Scroll over native surfaces — RESOLVED
 gpui-pre's `NativeView` inserts a `BlockMouse` hitbox. PRISM 0.2 forwards
 wheel events automatically for every native surface inside
 `scroll_scope(&handle, ..)` (the Gallery wraps every page), so no per-surface
 `ScrollHandle` is needed. On gpui-fast PRISM's materials are composited
 surfaces without a `NativeView` hitbox. Upstream proposal:
-`docs/upstream/nativeview-scroll-passthrough.md`. Not yet visually
-verified (screenshots of scrolling over native cards pending), so not marked
-resolved.
+`docs/upstream/nativeview-scroll-passthrough.md`. Verified with real wheel
+input over the native glass card on the Materials page, on both backends:
+`scroll-over-native-{pre,fast}-{before,after}.jpg`.
 
-### 13. Live accessibility preferences — MITIGATED
+### 13. Live accessibility preferences — RESOLVED
 PRISM re-reads Reduce Transparency, Reduce Motion, Increase Contrast and
 the accent color every 500 ms while running, including in the background,
 and re-themes only on change (`Prism::observe_system_preferences`).
-Toggling Reduce Transparency in System Settings while the Gallery runs has
-not been recorded yet, so this is not marked resolved.
+Verified: turning Reduce Transparency on in System Settings while the
+Gallery (gpui-fast) was in the background switched the glass card to
+"Solid (GPUI fill)" with the reason shown
+(`live-reduce-transparency-on-fast.jpg`); turning it off restored native
+glass. The detection code is shared by both backends; the live toggle was
+recorded on gpui-fast only.
 
 ## New in 0.2
 - **Composited glass costs memory on gpui-fast.** Each composited surface
