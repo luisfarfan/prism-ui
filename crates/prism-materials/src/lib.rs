@@ -150,7 +150,10 @@ pub enum Placement {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Realization {
     /// `NSGlassEffectView` beneath GPUI content. Authentic Liquid Glass.
-    NativeGlass { style: GlassStyle, tint: Option<Rgba> },
+    NativeGlass {
+        style: GlassStyle,
+        tint: Option<Rgba>,
+    },
     /// `NSVisualEffectView` beneath GPUI content.
     NativeVibrancy { material: VibrancyMaterial },
     /// A GPUI-painted translucent fill. Emulation: no blur, no refraction.
@@ -167,7 +170,10 @@ impl Realization {
     }
 
     pub const fn is_native(&self) -> bool {
-        matches!(self, Realization::NativeGlass { .. } | Realization::NativeVibrancy { .. })
+        matches!(
+            self,
+            Realization::NativeGlass { .. } | Realization::NativeVibrancy { .. }
+        )
     }
 
     /// The native backdrop to host, if any.
@@ -226,8 +232,12 @@ impl Reason {
             Reason::Native => "Native material available.",
             Reason::AsRequested => "Painted by GPUI as requested.",
             Reason::ReduceTransparency => "Reduce Transparency is enabled: opaque surface.",
-            Reason::GlassUnavailable => "NSGlassEffectView needs macOS 26+: using NSVisualEffectView.",
-            Reason::NoNativeHosting => "This platform cannot host native material views in a GPUI window.",
+            Reason::GlassUnavailable => {
+                "NSGlassEffectView needs macOS 26+: using NSVisualEffectView."
+            }
+            Reason::NoNativeHosting => {
+                "This platform cannot host native material views in a GPUI window."
+            }
             Reason::OverlayCannotSampleContent => {
                 "In-window overlays are drawn in GPUI's single Metal layer; a native view beneath could only show the desktop, so glass is emulated."
             }
@@ -303,7 +313,9 @@ pub fn resolve(
 ) -> Resolution {
     let c = cx.colors;
     let caps = cx.caps;
-    let solid = Realization::Solid { fill: solid_fill(role, c) };
+    let solid = Realization::Solid {
+        fill: solid_fill(role, c),
+    };
     let translucent = Realization::Translucent {
         fill: solid_fill(role, c).with_alpha(match material {
             Material::ClearGlass => 0.62,
@@ -349,17 +361,25 @@ pub fn resolve(
     match material {
         Material::Glass | Material::ClearGlass if caps.liquid_glass => done(
             Realization::NativeGlass {
-                style: if material == Material::ClearGlass { GlassStyle::Clear } else { GlassStyle::Regular },
+                style: if material == Material::ClearGlass {
+                    GlassStyle::Clear
+                } else {
+                    GlassStyle::Regular
+                },
                 tint: cx.tint,
             },
             Reason::Native,
         ),
         Material::Glass | Material::ClearGlass if caps.vibrancy => done(
-            Realization::NativeVibrancy { material: role.vibrancy() },
+            Realization::NativeVibrancy {
+                material: role.vibrancy(),
+            },
             Reason::GlassUnavailable,
         ),
         Material::Vibrant if caps.vibrancy => done(
-            Realization::NativeVibrancy { material: role.vibrancy() },
+            Realization::NativeVibrancy {
+                material: role.vibrancy(),
+            },
             Reason::Native,
         ),
         _ => done(translucent, Reason::NoNativeHosting),
@@ -409,7 +429,11 @@ mod tests {
     fn mac(glass: bool) -> Capabilities {
         let mut caps = Capabilities::fallback();
         caps.os = Os::MacOs;
-        caps.os_version = Some(if glass { OsVersion::new(26, 0, 0) } else { OsVersion::new(15, 5, 0) });
+        caps.os_version = Some(if glass {
+            OsVersion::new(26, 0, 0)
+        } else {
+            OsVersion::new(15, 5, 0)
+        });
         caps.liquid_glass = glass;
         caps.vibrancy = true;
         caps.native_view_hosting = true;
@@ -417,7 +441,10 @@ mod tests {
     }
 
     fn colors() -> SemanticColors {
-        SemanticColors::generate(&ThemeConfig::new(VisualLanguage::LiquidGlass, Appearance::Light))
+        SemanticColors::generate(&ThemeConfig::new(
+            VisualLanguage::LiquidGlass,
+            Appearance::Light,
+        ))
     }
 
     fn r(material: Material, role: SurfaceRole, caps: &Capabilities) -> Resolution {
@@ -426,7 +453,12 @@ mod tests {
             material,
             role,
             role.default_placement(),
-            MaterialContext { language: VisualLanguage::LiquidGlass, colors: &c, caps, tint: None },
+            MaterialContext {
+                language: VisualLanguage::LiquidGlass,
+                colors: &c,
+                caps,
+                tint: None,
+            },
         )
     }
 
@@ -444,12 +476,22 @@ mod tests {
         let res = r(Material::Glass, SurfaceRole::Sidebar, &mac(false));
         assert!(!res.realization.is_liquid_glass());
         assert_eq!(res.reason, Reason::GlassUnavailable);
-        assert!(matches!(res.realization, Realization::NativeVibrancy { material: VibrancyMaterial::Sidebar }));
+        assert!(matches!(
+            res.realization,
+            Realization::NativeVibrancy {
+                material: VibrancyMaterial::Sidebar
+            }
+        ));
     }
 
     #[test]
     fn overlays_never_claim_native_glass() {
-        for role in [SurfaceRole::Popover, SurfaceRole::Menu, SurfaceRole::Dialog, SurfaceRole::Tooltip] {
+        for role in [
+            SurfaceRole::Popover,
+            SurfaceRole::Menu,
+            SurfaceRole::Dialog,
+            SurfaceRole::Tooltip,
+        ] {
             let res = r(Material::Glass, role, &mac(true));
             assert!(!res.realization.is_native(), "{role:?}");
             assert_eq!(res.reason, Reason::OverlayCannotSampleContent);
@@ -466,7 +508,10 @@ mod tests {
         for m in Material::ALL {
             for role in SurfaceRole::ALL {
                 let res = r(m, role, &caps);
-                assert!(matches!(res.realization, Realization::Solid { fill } if fill.a == 1.0), "{m:?} {role:?}");
+                assert!(
+                    matches!(res.realization, Realization::Solid { fill } if fill.a == 1.0),
+                    "{m:?} {role:?}"
+                );
             }
         }
     }
@@ -488,7 +533,9 @@ mod tests {
     fn only_native_glass_is_labelled_liquid_glass() {
         let c = colors();
         for real in [
-            Realization::NativeVibrancy { material: VibrancyMaterial::Sidebar },
+            Realization::NativeVibrancy {
+                material: VibrancyMaterial::Sidebar,
+            },
             Realization::Translucent { fill: c.overlay },
             Realization::Solid { fill: c.overlay },
         ] {
@@ -499,22 +546,46 @@ mod tests {
 
     #[test]
     fn window_background_per_platform() {
-        assert_eq!(window_background(VisualLanguage::LiquidGlass, &mac(true)), WindowBackground::Transparent);
-        assert_eq!(window_background(VisualLanguage::Minimal, &mac(true)), WindowBackground::Opaque);
+        assert_eq!(
+            window_background(VisualLanguage::LiquidGlass, &mac(true)),
+            WindowBackground::Transparent
+        );
+        assert_eq!(
+            window_background(VisualLanguage::Minimal, &mac(true)),
+            WindowBackground::Opaque
+        );
         let mut win = Capabilities::fallback();
         win.os = Os::Windows;
         win.window_backdrop.mica = true;
-        assert_eq!(window_background(VisualLanguage::LiquidGlass, &win), WindowBackground::MicaAlt);
-        assert_eq!(window_background(VisualLanguage::Professional, &win), WindowBackground::Mica);
+        assert_eq!(
+            window_background(VisualLanguage::LiquidGlass, &win),
+            WindowBackground::MicaAlt
+        );
+        assert_eq!(
+            window_background(VisualLanguage::Professional, &win),
+            WindowBackground::Mica
+        );
         let mut linux = Capabilities::fallback();
         linux.os = Os::Linux;
-        assert_eq!(window_background(VisualLanguage::LiquidGlass, &linux), WindowBackground::Opaque);
+        assert_eq!(
+            window_background(VisualLanguage::LiquidGlass, &linux),
+            WindowBackground::Opaque
+        );
     }
 
     #[test]
     fn languages_have_distinct_defaults() {
-        assert_eq!(default_material(VisualLanguage::LiquidGlass, SurfaceRole::Sidebar), Material::Glass);
-        assert_eq!(default_material(VisualLanguage::Professional, SurfaceRole::Sidebar), Material::Vibrant);
-        assert_eq!(default_material(VisualLanguage::Minimal, SurfaceRole::Sidebar), Material::Solid);
+        assert_eq!(
+            default_material(VisualLanguage::LiquidGlass, SurfaceRole::Sidebar),
+            Material::Glass
+        );
+        assert_eq!(
+            default_material(VisualLanguage::Professional, SurfaceRole::Sidebar),
+            Material::Vibrant
+        );
+        assert_eq!(
+            default_material(VisualLanguage::Minimal, SurfaceRole::Sidebar),
+            Material::Solid
+        );
     }
 }

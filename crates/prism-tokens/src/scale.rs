@@ -28,7 +28,12 @@ pub struct TextStyle {
 
 impl TextStyle {
     const fn new(size: f32, line_height: f32, weight: Weight, tracking: f32) -> Self {
-        Self { size, line_height, weight, tracking }
+        Self {
+            size,
+            line_height,
+            weight,
+            tracking,
+        }
     }
 
     fn scaled(self, factor: f32) -> Self {
@@ -57,7 +62,10 @@ impl FontFamilies {
         } else {
             ("Noto Sans", "DejaVu Sans Mono")
         };
-        Self { ui: ui.into(), mono: mono.into() }
+        Self {
+            ui: ui.into(),
+            mono: mono.into(),
+        }
     }
 }
 
@@ -188,6 +196,11 @@ pub struct Geometry {
     pub control_shape: ControlShape,
     /// Radius of rounded (non-pill) controls and inputs.
     pub control_radius: f32,
+    /// Radius of chips and tags (clamped to half their height, so large
+    /// values give a capsule).
+    pub chip_radius: f32,
+    /// Radius of checkbox boxes.
+    pub checkbox_radius: f32,
     pub card_radius: f32,
     pub popover_radius: f32,
     pub dialog_radius: f32,
@@ -224,6 +237,8 @@ impl Geometry {
                 radius_xl: 26.0,
                 control_shape: ControlShape::Pill,
                 control_radius: 9.0,
+                chip_radius: 999.0,
+                checkbox_radius: 5.0,
                 card_radius: 18.0,
                 popover_radius: 18.0,
                 dialog_radius: 26.0,
@@ -247,6 +262,8 @@ impl Geometry {
                 radius_xl: 32.0,
                 control_shape: ControlShape::Pill,
                 control_radius: 14.0,
+                chip_radius: 8.0,
+                checkbox_radius: 3.0,
                 card_radius: 24.0,
                 popover_radius: 16.0,
                 dialog_radius: 28.0,
@@ -270,6 +287,8 @@ impl Geometry {
                 radius_xl: 10.0,
                 control_shape: ControlShape::Rounded,
                 control_radius: 5.0,
+                chip_radius: 4.0,
+                checkbox_radius: 3.0,
                 card_radius: 8.0,
                 popover_radius: 8.0,
                 dialog_radius: 10.0,
@@ -293,6 +312,8 @@ impl Geometry {
                 radius_xl: 16.0,
                 control_shape: ControlShape::Rounded,
                 control_radius: 8.0,
+                chip_radius: 999.0,
+                checkbox_radius: 3.0,
                 card_radius: 12.0,
                 popover_radius: 10.0,
                 dialog_radius: 14.0,

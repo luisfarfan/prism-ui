@@ -1,0 +1,102 @@
+# Quality report — PRISM UI 0.1.0
+
+Recorded 2026-12-08 on one machine: MacBook (Apple Silicon, aarch64), macOS
+27.2.1, Rust 1.100.1, gpui-kit 0.13.0 (gpui-pre 0.3.16). Every number below
+came from a run on this machine. Nothing was run on Windows or Linux: the CI
+workflow for them exists but has not been executed yet (see
+[platform-matrix.md](platform-matrix.md)).
+
+## Gates
+
+| Gate | Command | Result |
+|---|---|---|
+| Format | `cargo fmt --all --check` | pass |
+| Lint | `cargo clippy --workspace --all-targets -- -D warnings` | pass, 0 warnings |
+| Unit + doc tests | `cargo test --workspace` | pass (counts below) |
+| Behavior / accessibility | `cargo test -p prism-components --test ui` | 8 / 8 pass |
+| Visual regression | `cargo test -p prism-components --test rendering` | 8 / 8 goldens match |
+| Native lifecycle | `cargo test -p prism-components --test native_lifecycle` | pass |
+| Licenses / advisories / bans / sources | `cargo deny check` | all four ok |
+| Benchmarks | `cargo bench -p prism-ui --bench core` | below |
+| Cross-check (tokens, motion) | `cargo check --target x86_64-pc-windows-msvc / x86_64-unknown-linux-gnu` | pass |
+| Cross-check (GPUI crates) | — | not possible from macOS (needs llvm-rc / Wayland libraries); left to CI |
+
+### Test counts
+
+| Crate / suite | Tests |
+|---|---|
+| prism-tokens | 18 (includes WCAG contrast gate over 4 languages × 2 modes × 2 contrast levels) |
+| prism-motion | 6 |
+| prism-materials | 8 |
+| prism-platform | 3 |
+| prism-components `ui` | 8: clicks change state in every language; disabled controls; roles and accessible names; keyboard toggling; state survives a language switch; geometry differs by language; pagination slots; chip remove button |
+| prism-components `rendering` | 8 golden images (4 languages × light/dark, 560×420), plus determinism and every-pair-differs checks |
+| prism-components `native_lifecycle` | 1 (real window) |
+| doc tests | pass |
+
+### Visual regression
+
+Goldens live in `crates/prism-components/tests/golden/`. A render must be
+identical on two passes, then match its golden (per-channel tolerance 3, at
+most 0.1% of pixels). Every language/mode pair must differ from every other.
+Goldens were re-recorded after the review fixes (kbd radius from tokens,
+darker solid warning/info badges) and checked by eye.
+
+### Native lifecycle
+
+A real AppKit window churns Glass, Clear Glass, Vibrant, Translucent and Solid
+surfaces for 600 frames, changing language and light/dark every 40 frames:
+
+> 600 frames, 1250 native surface renders, max RSS grew 0.8 MB after warm-up
+
+### Benchmarks (criterion, release)
+
+| Benchmark | Time |
+|---|---|
+| Resolve full token set (per language) | 2.8–4.3 µs |
+| Resolve a material | 4–7 ns |
+| Spring value | 2.9 ns |
+| Animated value | 6.8 ns |
+
+Token resolution runs only when the theme changes, not per frame.
+
+### Gallery frame times (release, 120 Hz display)
+
+| Page | First frame | p50 | p99 | Max |
+|---|---|---|---|---|
+| Dashboard | 239–571 ms | 8.33 ms | 27–44 ms | 59–106 ms |
+| Workspace (50k-line log, editor) | 140 ms | 8.30 ms | 28.6 ms | — |
+| Data | 221 ms | — | — | — |
+| Materials | 219 ms | — | — | — |
+
+p50 is vsync-bound. The p99 outliers are first-use shader and atlas work.
+Dashboard RSS was about 116 MB.
+
+## Independent review
+
+A reviewer with no part in writing the code read the diff. All 12 findings
+were fixed; each was checked in the running Gallery or by a test.
+
+| # | Severity | Finding | Fix | Verified by |
+|---|---|---|---|---|
+| 1 | High | Native glass swallowed hover, clicks and page scroll | Shield above the native view; `Surface::scroll_passthrough` | Reproduced in the Gallery (page did not scroll over glass); scrolls after the fix |
+| 2 | Medium | Native view showed the desktop while lagging during resize/scroll | `NativeView::set_background(backing)` | Code review |
+| 3 | Medium | Accessibility setting changes were never re-read | Re-sync on window activation; docs corrected | Code review; limitation 13 |
+| 4 | Medium | Focus ring invisible on accent fills; width clamped | Two-tone shadow ring at token width | Visual check |
+| 5 | Medium | Chip remove control not reachable by keyboard / VoiceOver | Labelled `base::Button` | `chip_remove_is_a_labelled_button` |
+| 6 | Low | Missing set position / group roles | Sidebar position-in-set; segmented `RadioGroup` | Code review (container roles are not observable in the test layer) |
+| 7 | Low | Literal durations, radii, white | `loop_period`, `chip_radius`, `checkbox_radius`, `knob` tokens | Goldens re-recorded |
+| 8 | Low | `NativeBackdrop::kind` reported a refused kind | Only stored when applied | Code review |
+| 9 | Low | `Capabilities::detect` doc did not match behavior | Doc rewritten | — |
+| 10 | Medium | Light warning/info solid badges 4.31 / 4.44:1 | `base` adjusted to 4.5:1 (7:1 high contrast); test tightened from 3.0 to 4.5 | prism-tokens contrast test |
+| 11 | Low | Broken link; docs claimed native glass unconditionally | This report; docs say "where realized" | — |
+| 12 | Low | `LogView` re-filtered 50k lines every frame | Cache keyed by buffer identity and level | Code review |
+
+## Not verified
+
+- Windows and Linux: never executed; CI is configured but has not run.
+- VoiceOver end-to-end: accessibility metadata is checked through GPUI's test
+  observation layer only.
+- macOS versions before 26 (vibrancy fallback): not run on such a machine.
+- semver checks run in CI only and have no baseline before the first
+  crates.io release.

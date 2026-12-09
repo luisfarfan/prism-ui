@@ -128,8 +128,10 @@ pub struct Capabilities {
 impl Capabilities {
     /// Detects the capabilities of the current host.
     ///
-    /// On macOS this must run on the main thread to read AppKit state;
-    /// off the main thread it reports conservative defaults.
+    /// On macOS, native views can only be created on the main thread, so off
+    /// it `liquid_glass`, `vibrancy` and `native_view_hosting` are reported
+    /// as `false`. The OS version, accessibility preferences and accent
+    /// colour are read on any thread.
     pub fn detect() -> Self {
         #[cfg(target_os = "macos")]
         {
@@ -193,15 +195,24 @@ impl Capabilities {
             ("Architecture", self.arch.to_string()),
             ("Liquid Glass (NSGlassEffectView)", yes(self.liquid_glass)),
             ("Vibrancy (NSVisualEffectView)", yes(self.vibrancy)),
-            ("Native view hosting (gpui::NativeView)", yes(self.native_view_hosting)),
+            (
+                "Native view hosting (gpui::NativeView)",
+                yes(self.native_view_hosting),
+            ),
             ("SF Symbols", yes(self.sf_symbols)),
             ("Window blur", yes(self.window_backdrop.blurred)),
             ("Mica", yes(self.window_backdrop.mica)),
             ("Mica Alt", yes(self.window_backdrop.mica_alt)),
             ("Transparent windows", yes(self.window_backdrop.transparent)),
-            ("Reduce transparency", yes(self.accessibility.reduce_transparency)),
+            (
+                "Reduce transparency",
+                yes(self.accessibility.reduce_transparency),
+            ),
             ("Reduce motion", yes(self.accessibility.reduce_motion)),
-            ("Increase contrast", yes(self.accessibility.increase_contrast)),
+            (
+                "Increase contrast",
+                yes(self.accessibility.increase_contrast),
+            ),
         ];
         if let Some(session) = &self.linux_session {
             rows.push(("Linux session", session.session_type.clone()));
@@ -280,7 +291,11 @@ mod tests {
         assert!(!caps.liquid_glass);
         assert!(!caps.vibrancy);
         assert!(!caps.native_view_hosting);
-        assert!(caps.report().iter().any(|(k, _)| *k == "Liquid Glass (NSGlassEffectView)"));
+        assert!(
+            caps.report()
+                .iter()
+                .any(|(k, _)| *k == "Liquid Glass (NSGlassEffectView)")
+        );
     }
 
     #[test]

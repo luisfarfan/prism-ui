@@ -20,12 +20,18 @@ impl TonalPalette {
     /// The palette of a seed color, keeping its hue and chroma.
     pub fn from_seed(seed: Rgba) -> Self {
         let lch = seed.to_oklch();
-        Self { hue: lch.h, chroma: lch.c }
+        Self {
+            hue: lch.h,
+            chroma: lch.c,
+        }
     }
 
     /// A neutral (low chroma) palette tinted toward this palette's hue.
     pub fn neutral(self, chroma: f32) -> Self {
-        Self { hue: self.hue, chroma }
+        Self {
+            hue: self.hue,
+            chroma,
+        }
     }
 
     /// The color at `tone` (`0.0..=100.0`). Chroma tapers toward black and
@@ -48,7 +54,11 @@ pub fn ensure_contrast(fg: Rgba, bg: Rgba, ratio: f32) -> Rgba {
     let mut l = lch.l;
     for _ in 0..100 {
         l = if darker { l - 0.01 } else { l + 0.01 };
-        let candidate = Oklch { l: l.clamp(0.0, 1.0), ..lch }.to_rgba();
+        let candidate = Oklch {
+            l: l.clamp(0.0, 1.0),
+            ..lch
+        }
+        .to_rgba();
         if candidate.contrast(bg) >= ratio || !(0.0..=1.0).contains(&l) {
             return candidate.with_alpha(fg.a);
         }

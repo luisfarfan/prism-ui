@@ -1,0 +1,25 @@
+PRISM UI
+Copyright (c) 2026 PRISM UI contributors
+Licensed under MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE).
+
+Third-party components used as dependencies (not vendored, not modified):
+
+- GPUI Kit (gpui-kit, gpui-base, gpui-component, gpui-kit-assets) and
+  gpui-pre — https://github.com/longbridge/gpui-kit — Apache-2.0.
+- Lucide icons, bundled through gpui-kit-assets — https://lucide.dev — ISC.
+- objc2, objc2-foundation, objc2-app-kit — https://github.com/madsmtm/objc2 —
+  MIT.
+
+Ideas and prior art (no code copied):
+
+- gpui-macos — https://github.com/Rhein-Industries/gpui-macos — MIT.
+  Its exploration of hosting AppKit material views in GPUI windows informed
+  PRISM's spike (docs/spike-liquid-glass.md). PRISM's implementation uses
+  GPUI's public `NativeView` API and Apple's public `NSGlassEffectView` /
+  `NSVisualEffectView` and was written independently. gpui-macos is neither
+  forked nor a dependency.
+
+Apple, macOS and Liquid Glass are trademarks of Apple Inc. Material Design is
+a trademark of Google LLC. PRISM is not affiliated with either; its "Liquid
+Glass" and "Material Expressive" visual languages are independent
+implementations inspired by the public design guidance.

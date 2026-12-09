@@ -1,0 +1,374 @@
+//! Behavior and accessibility tests: real PRISM components in headless GPUI
+//! test windows, driven by simulated clicks and keys.
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    App, AppContext, Context, Entity, Pixels, Render, Role, Size, TestAppContext, Window,
+    WindowHandle, base::Root, div, prelude::*, px, size,
+};
+use prism_components::{
+    ActivePrism, Button, Checkbox, Chip, Prism, PrismSettings, Radio, SegmentedControl, Switch,
+    Tabs, navigation::page_slots,
+};
+use prism_tokens::{ColorMode, VisualLanguage};
+
+fn open<V: Render>(
+    cx: &mut TestAppContext,
+    window_size: Size<Pixels>,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> (WindowHandle<Root>, Entity<V>) {
+    let mut content = None;
+    let window = cx.open_window(window_size, |window, cx: &mut Context<Root>| {
+        let view = build(window, cx);
+        content = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    (window, content.expect("builder ran"))
+}
+
+fn init(cx: &mut TestAppContext, language: VisualLanguage) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        Prism::init(
+            PrismSettings::default()
+                .language(language)
+                .color_mode(ColorMode::Light),
+            cx,
+        );
+    });
+}
+
+#[derive(Default)]
+struct Controls {
+    wifi: bool,
+    agree: bool,
+    plan: usize,
+    view: usize,
+    tab: usize,
+    clicks: usize,
+}
+
+impl Render for Controls {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let e1 = cx.entity().downgrade();
+        let e2 = cx.entity().downgrade();
+        let e3 = cx.entity().downgrade();
+        let e4 = cx.entity().downgrade();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .child(
+                div().flex().child(
+                    Switch::new("wifi")
+                        .label("Wi-Fi")
+                        .checked(self.wifi)
+                        .on_change({
+                            let e = e1.clone();
+                            move |on, _, cx| {
+                                e.update(cx, |this, cx| {
+                                    this.wifi = on;
+                                    cx.notify();
+                                })
+                                .ok();
+                            }
+                        }),
+                ),
+            )
+            .child(
+                Switch::new("locked")
+                    .label("Locked")
+                    .disabled(true)
+                    .on_change({
+                        let e = e1.clone();
+                        move |on, _, cx| {
+                            e.update(cx, |this, cx| {
+                                this.wifi = on;
+                                cx.notify();
+                            })
+                            .ok();
+                        }
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .child(Switch::new("quiet").accessibility_label("Quiet hours")),
+            )
+            .child(
+                Checkbox::new("agree")
+                    .label("I agree")
+                    .checked(self.agree)
+                    .on_change(move |on, _, cx| {
+                        e2.update(cx, |this, cx| {
+                            this.agree = on;
+                            cx.notify();
+                        })
+                        .ok();
+                    }),
+            )
+            .child(div().flex().gap_2().children((0..3).map(|i| {
+                let e = e3.clone();
+                Radio::new(("plan", i), ["Free", "Pro", "Team"][i])
+                    .position(i, 3)
+                    .checked(self.plan == i)
+                    .on_select(move |_, cx| {
+                        e.update(cx, |this, cx| {
+                            this.plan = i;
+                            cx.notify();
+                        })
+                        .ok();
+                    })
+            })))
+            .child(
+                SegmentedControl::new("view")
+                    .options(["List", "Grid", "Board"])
+                    .selected(self.view)
+                    .on_select({
+                        let e = e4.clone();
+                        move |ix, _, cx| {
+                            e.update(cx, |this, cx| {
+                                this.view = ix;
+                                cx.notify();
+                            })
+                            .ok();
+                        }
+                    }),
+            )
+            .child(
+                Tabs::new("tabs")
+                    .tab("General")
+                    .tab("Advanced")
+                    .selected(self.tab)
+                    .on_select({
+                        let e = e4.clone();
+                        move |ix, _, cx| {
+                            e.update(cx, |this, cx| {
+                                this.tab = ix;
+                                cx.notify();
+                            })
+                            .ok();
+                        }
+                    }),
+            )
+            .child(Button::new("save", "Save").primary().on_click({
+                let e = e4.clone();
+                move |_, _, cx| {
+                    e.update(cx, |this, cx| {
+                        this.clicks += 1;
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            }))
+            .child(Button::new("nope", "Disabled").disabled(true).on_click({
+                let e = e4.clone();
+                move |_, _, cx| {
+                    e.update(cx, |this, cx| {
+                        this.clicks += 100;
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            }))
+    }
+}
+
+fn controls_window(
+    cx: &mut TestAppContext,
+    language: VisualLanguage,
+) -> (WindowHandle<Root>, Entity<Controls>) {
+    init(cx, language);
+    open(cx, size(px(640.), px(600.)), |_, cx| {
+        cx.new(|_| Controls::default())
+    })
+}
+
+#[gpui_kit::test]
+fn controls_change_state_through_clicks_in_every_language(cx: &mut TestAppContext) {
+    for language in VisualLanguage::ALL {
+        let (handle, state) = controls_window(cx, language);
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find("wifi").checked(), Some(false), "{language:?}");
+            window.click("wifi", cx);
+            assert_eq!(window.find("wifi").checked(), Some(true), "{language:?}");
+
+            window.click("agree", cx);
+            assert_eq!(window.find("agree").checked(), Some(true), "{language:?}");
+
+            window.click(("plan", 2usize), cx);
+            assert_eq!(
+                window.find(("plan", 2usize)).checked(),
+                Some(true),
+                "{language:?}"
+            );
+            assert_eq!(
+                window.find(("plan", 0usize)).checked(),
+                Some(false),
+                "{language:?}"
+            );
+
+            window.click(("prism-segment", 1usize), cx);
+            window.click("save", cx);
+            window.click("nope", cx);
+        })
+        .unwrap();
+        cx.update(|cx| {
+            let s = state.read(cx);
+            assert!(s.wifi && s.agree, "{language:?}");
+            assert_eq!(s.plan, 2, "{language:?}");
+            assert_eq!(s.view, 1, "{language:?}");
+            assert_eq!(s.clicks, 1, "disabled button must not fire ({language:?})");
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn disabled_switch_ignores_clicks_and_reports_disabled(cx: &mut TestAppContext) {
+    let (handle, state) = controls_window(cx, VisualLanguage::LiquidGlass);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let locked = window.find("locked");
+        assert_eq!(locked.disabled(), Some(true));
+        assert_eq!(locked.label(), Some("Locked"));
+        window.click("locked", cx);
+        assert_eq!(window.find("locked").checked(), Some(false));
+    })
+    .unwrap();
+    cx.update(|cx| assert!(!state.read(cx).wifi));
+}
+
+#[gpui_kit::test]
+fn controls_expose_roles_and_accessible_names(cx: &mut TestAppContext) {
+    let (handle, _) = controls_window(cx, VisualLanguage::Professional);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("wifi").role(), Some(Role::Switch));
+        assert_eq!(window.find("wifi").label(), Some("Wi-Fi"));
+        assert_eq!(window.find("quiet").label(), Some("Quiet hours"));
+        // An accessible-only name adds no visible text: the control is just the track.
+        assert!(
+            window.find("quiet").bounds().size.width
+                < window.find("wifi").bounds().size.width - px(20.),
+            "accessibility_label must not render visible text"
+        );
+        assert_eq!(window.find("agree").role(), Some(Role::CheckBox));
+        assert_eq!(window.find("save").role(), Some(Role::Button));
+        assert_eq!(
+            window.find(("prism-segment", 0usize)).role(),
+            Some(Role::RadioButton)
+        );
+        assert_eq!(
+            window.find(("prism-segment", 0usize)).selected(),
+            Some(true)
+        );
+        assert_eq!(
+            window.find(("prism-segment", 1usize)).selected(),
+            Some(false)
+        );
+        assert_eq!(window.find(("prism-segment", 0usize)).checked(), Some(true));
+        assert_eq!(window.find("nope").disabled(), Some(true));
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn keyboard_activates_focused_switch(cx: &mut TestAppContext) {
+    let (handle, state) = controls_window(cx, VisualLanguage::Minimal);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("wifi", cx);
+        assert_eq!(window.find("wifi").focused(), Some(true));
+        window.press("space", cx);
+        assert_eq!(window.find("wifi").checked(), Some(false));
+    })
+    .unwrap();
+    cx.update(|cx| assert!(!state.read(cx).wifi));
+}
+
+#[gpui_kit::test]
+fn changing_language_retokens_without_losing_state(cx: &mut TestAppContext) {
+    let (handle, state) = controls_window(cx, VisualLanguage::LiquidGlass);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("wifi", cx);
+    })
+    .unwrap();
+    for language in VisualLanguage::ALL {
+        cx.update(|cx| Prism::update(cx, |s| s.language = language));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find("wifi").checked(), Some(true), "{language:?}");
+            assert!(window.find("save").bounds().size.height > px(0.));
+        })
+        .unwrap();
+        cx.update(|cx| assert_eq!(cx.prism().language(), language));
+    }
+    cx.update(|cx| assert!(state.read(cx).wifi));
+}
+
+#[gpui_kit::test]
+fn control_heights_follow_language_geometry(cx: &mut TestAppContext) {
+    let mut heights = Vec::new();
+    for language in VisualLanguage::ALL {
+        let (handle, _) = controls_window(cx, language);
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            heights.push(window.find("save").bounds().size.height);
+        })
+        .unwrap();
+    }
+    // Material Expressive buttons are taller than Professional's dense ones.
+    assert!(heights[1] > heights[2], "{heights:?}");
+}
+
+#[test]
+fn pagination_slots_elide_long_ranges() {
+    assert_eq!(page_slots(1, 3), vec![Some(1), Some(2), Some(3)]);
+    let slots = page_slots(10, 40);
+    assert_eq!(slots.first(), Some(&Some(1)));
+    assert_eq!(slots.last(), Some(&Some(40)));
+    assert!(slots.contains(&None));
+    assert!(slots.contains(&Some(10)));
+}
+
+struct Chips {
+    removed: bool,
+}
+
+impl Render for Chips {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.entity().downgrade();
+        div().flex().children((!self.removed).then(|| {
+            Chip::new("tag-rust", "Rust").on_remove(move |_, _, cx| {
+                this.update(cx, |s, cx| {
+                    s.removed = true;
+                    cx.notify();
+                })
+                .ok();
+            })
+        }))
+    }
+}
+
+#[gpui_kit::test]
+fn chip_remove_is_a_labelled_button(cx: &mut TestAppContext) {
+    init(cx, VisualLanguage::LiquidGlass);
+    let (handle, state) = open(cx, size(px(400.), px(120.)), |_, cx| {
+        cx.new(|_| Chips { removed: false })
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let remove = window.within("tag-rust").find_by_label("Remove Rust");
+        assert_eq!(remove.role(), Some(Role::Button));
+        window.click(
+            gpui_kit::ElementId::from((gpui_kit::ElementId::from("tag-rust"), "remove")),
+            cx,
+        );
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.update(|cx| assert!(state.read(cx).removed));
+}

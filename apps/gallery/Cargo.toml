@@ -1,8 +1,22 @@
 [package]
 name = "prism-gallery"
+description = "PRISM Gallery: the native component explorer for PRISM UI."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[[bin]]
+name = "prism-gallery"
+path = "src/main.rs"
+
 [dependencies]
+prism-ui.workspace = true
+# Direct dependency only so GPUI's derive/action macros resolve their paths;
+# every widget in the Gallery comes from PRISM.
+gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+anyhow.workspace = true
+
+[lints]
+workspace = true

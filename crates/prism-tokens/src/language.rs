@@ -47,8 +47,16 @@ impl VisualLanguage {
         }
     }
 
+    /// Parses a slug; also accepts `material-expressive` and the display
+    /// name in any case.
     pub fn from_slug(slug: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|l| l.slug() == slug)
+        let s = slug.trim().to_ascii_lowercase().replace([' ', '_'], "-");
+        if s == "material-expressive" {
+            return Some(VisualLanguage::MaterialExpressive);
+        }
+        Self::ALL
+            .into_iter()
+            .find(|l| l.slug() == s || l.name().to_ascii_lowercase().replace(' ', "-") == s)
     }
 
     /// The default brand seed of the language.
@@ -172,7 +180,11 @@ impl Default for ThemeConfig {
 
 impl ThemeConfig {
     pub fn new(language: VisualLanguage, appearance: Appearance) -> Self {
-        Self { language, appearance, ..Default::default() }
+        Self {
+            language,
+            appearance,
+            ..Default::default()
+        }
     }
 
     pub fn brand(mut self, brand: Rgba) -> Self {
@@ -205,7 +217,13 @@ mod tests {
 
     #[test]
     fn color_mode_resolution() {
-        assert_eq!(ColorMode::System.resolve(Appearance::Dark), Appearance::Dark);
-        assert_eq!(ColorMode::Light.resolve(Appearance::Dark), Appearance::Light);
+        assert_eq!(
+            ColorMode::System.resolve(Appearance::Dark),
+            Appearance::Dark
+        );
+        assert_eq!(
+            ColorMode::Light.resolve(Appearance::Dark),
+            Appearance::Light
+        );
     }
 }

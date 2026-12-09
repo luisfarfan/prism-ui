@@ -1,9 +1,42 @@
 [package]
 name = "prism-components"
+description = "PRISM UI components for GPUI: styled presentation over GPUI Kit behaviors (gpui-base) and widgets (gpui-component), driven by PRISM tokens, materials and motion."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
 
 [lints]
 workspace = true
+
+[features]
+default = []
+test-support = ["gpui-kit/test-support"]
+
+[dependencies]
+gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+prism-tokens.workspace = true
+prism-motion.workspace = true
+prism-materials.workspace = true
+prism-platform.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+prism-materials.workspace = true
+prism-tokens.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11", "test-support"] }
+
+[[test]]
+name = "rendering"
+harness = false
+
+[[test]]
+name = "native_lifecycle"
+# Opens a real window; run explicitly with --test native_lifecycle.
+harness = false
+test = false

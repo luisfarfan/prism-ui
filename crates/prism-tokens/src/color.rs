@@ -50,7 +50,9 @@ impl Rgba {
         match s.len() {
             3 => {
                 let v: Vec<u32> = s.chars().map(digit).collect::<Option<_>>()?;
-                Some(Self::hex((v[0] * 17) << 16 | (v[1] * 17) << 8 | v[2] * 17))
+                Some(Self::hex(
+                    ((v[0] * 17) << 16) | ((v[1] * 17) << 8) | (v[2] * 17),
+                ))
             }
             6 => u32::from_str_radix(s, 16).ok().map(Self::hex),
             8 => u32::from_str_radix(s, 16).ok().map(Self::hexa),
@@ -59,14 +61,22 @@ impl Rgba {
     }
 
     pub fn with_alpha(self, a: f32) -> Self {
-        Self { a: a.clamp(0.0, 1.0), ..self }
+        Self {
+            a: a.clamp(0.0, 1.0),
+            ..self
+        }
     }
 
     /// Linear interpolation in sRGB space (alpha included).
     pub fn mix(self, other: Rgba, t: f32) -> Self {
         let t = t.clamp(0.0, 1.0);
         let l = |a: f32, b: f32| a + (b - a) * t;
-        Self::new(l(self.r, other.r), l(self.g, other.g), l(self.b, other.b), l(self.a, other.a))
+        Self::new(
+            l(self.r, other.r),
+            l(self.g, other.g),
+            l(self.b, other.b),
+            l(self.a, other.a),
+        )
     }
 
     /// Composites `self` over an opaque `background` (source-over).
@@ -82,7 +92,9 @@ impl Rgba {
 
     /// WCAG 2.x relative luminance of the opaque color.
     pub fn luminance(self) -> f32 {
-        0.2126 * srgb_to_linear(self.r) + 0.7152 * srgb_to_linear(self.g) + 0.0722 * srgb_to_linear(self.b)
+        0.2126 * srgb_to_linear(self.r)
+            + 0.7152 * srgb_to_linear(self.g)
+            + 0.0722 * srgb_to_linear(self.b)
     }
 
     /// WCAG 2.x contrast ratio between two opaque colors (1.0..=21.0).
@@ -102,7 +114,13 @@ impl Rgba {
         if self.a >= 0.999 {
             format!("#{:02X}{:02X}{:02X}", c(self.r), c(self.g), c(self.b))
         } else {
-            format!("#{:02X}{:02X}{:02X}{:02X}", c(self.r), c(self.g), c(self.b), c(self.a))
+            format!(
+                "#{:02X}{:02X}{:02X}{:02X}",
+                c(self.r),
+                c(self.g),
+                c(self.b),
+                c(self.a)
+            )
         }
     }
 
@@ -143,7 +161,11 @@ pub struct Oklab {
 
 impl Oklab {
     pub fn from_rgba(c: Rgba) -> Self {
-        let (r, g, b) = (srgb_to_linear(c.r), srgb_to_linear(c.g), srgb_to_linear(c.b));
+        let (r, g, b) = (
+            srgb_to_linear(c.r),
+            srgb_to_linear(c.g),
+            srgb_to_linear(c.b),
+        );
         let l = 0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b;
         let m = 0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b;
         let s = 0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b;
@@ -174,7 +196,12 @@ impl Oklab {
         if h < 0.0 {
             h += 360.0;
         }
-        Oklch { l: self.l, c, h, alpha }
+        Oklch {
+            l: self.l,
+            c,
+            h,
+            alpha,
+        }
     }
 }
 
@@ -189,18 +216,29 @@ pub struct Oklch {
 
 impl Oklch {
     pub const fn new(l: f32, c: f32, h: f32) -> Self {
-        Self { l, c, h, alpha: 1.0 }
+        Self {
+            l,
+            c,
+            h,
+            alpha: 1.0,
+        }
     }
 
     fn lab(self) -> Oklab {
         let h = self.h.to_radians();
-        Oklab { l: self.l, a: self.c * h.cos(), b: self.c * h.sin() }
+        Oklab {
+            l: self.l,
+            a: self.c * h.cos(),
+            b: self.c * h.sin(),
+        }
     }
 
     fn in_gamut(self) -> bool {
         let (r, g, b) = self.lab().to_linear();
         let eps = 1e-4;
-        (-eps..=1.0 + eps).contains(&r) && (-eps..=1.0 + eps).contains(&g) && (-eps..=1.0 + eps).contains(&b)
+        (-eps..=1.0 + eps).contains(&r)
+            && (-eps..=1.0 + eps).contains(&g)
+            && (-eps..=1.0 + eps).contains(&b)
     }
 
     /// Converts to sRGB, reducing chroma (keeping lightness and hue) until the
@@ -260,7 +298,10 @@ mod tests {
         for hex in [0x0A84FF, 0xFF453A, 0x30D158, 0x5E5CE6, 0x8E8E93, 0xFFD60A] {
             let c = Rgba::hex(hex);
             let back = c.to_oklch().to_rgba();
-            assert!(close(c.r, back.r, 0.002) && close(c.g, back.g, 0.002) && close(c.b, back.b, 0.002), "{hex:06X} -> {back}");
+            assert!(
+                close(c.r, back.r, 0.002) && close(c.g, back.g, 0.002) && close(c.b, back.b, 0.002),
+                "{hex:06X} -> {back}"
+            );
         }
     }
 

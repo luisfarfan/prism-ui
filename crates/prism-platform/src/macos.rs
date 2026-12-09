@@ -92,6 +92,7 @@ pub(crate) struct BackdropView {
     glass: Option<Retained<NSGlassEffectView>>,
     vibrancy: Option<Retained<NSVisualEffectView>>,
     applied: Cell<Option<Applied>>,
+    appearance: Cell<Option<Option<bool>>>,
 }
 
 impl BackdropView {
@@ -113,6 +114,7 @@ impl BackdropView {
                     glass: Some(glass),
                     vibrancy: None,
                     applied: Cell::new(None),
+                    appearance: Cell::new(None),
                 }
             }
             BackdropKind::Vibrancy { .. } => {
@@ -126,18 +128,48 @@ impl BackdropView {
                     glass: None,
                     vibrancy: Some(effect),
                     applied: Cell::new(None),
+                    appearance: Cell::new(None),
                 }
             }
         };
-        this.configure(kind, 0.0);
+        let _ = this.configure(kind, 0.0);
         Ok(this)
+    }
+
+    /// Forces the material's appearance: `Some(true)` dark, `Some(false)`
+    /// light, `None` inherit from the window (system appearance). Needed when
+    /// the app's color mode differs from the system's, or native glass would
+    /// render dark under light content (or vice versa).
+    pub(crate) fn set_appearance(&self, dark: Option<bool>) {
+        if self.appearance.get() == Some(dark) {
+            return;
+        }
+        use objc2_app_kit::{
+            NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+        };
+        let appearance = dark.and_then(|dark| {
+            // SAFETY: reading AppKit's immutable, always-initialized
+            // appearance-name constants.
+            let name = unsafe {
+                if dark {
+                    NSAppearanceNameDarkAqua
+                } else {
+                    NSAppearanceNameAqua
+                }
+            };
+            NSAppearance::appearanceNamed(name)
+        });
+        self.view.setAppearance(appearance.as_deref());
+        self.appearance.set(Some(dark));
     }
 
     pub(crate) fn ns_view_ptr(&self) -> NonNull<c_void> {
         NonNull::from(&*self.view).cast()
     }
 
-    pub(crate) fn configure(&self, kind: BackdropKind, radius: f32) {
+    /// Applies `kind`; returns `false` (changing nothing) when `kind` needs a
+    /// different AppKit class than this view was created with.
+    pub(crate) fn configure(&self, kind: BackdropKind, radius: f32) -> bool {
         let radius = if radius.is_finite() {
             f64::from(radius.max(0.0))
         } else {
@@ -146,7 +178,7 @@ impl BackdropView {
         let next = Applied { kind, radius };
         let previous = self.applied.get();
         if previous == Some(next) {
-            return;
+            return true;
         }
         match (kind, &self.glass, &self.vibrancy) {
             (BackdropKind::Glass { style, tint }, Some(glass), _) => {
@@ -194,14 +226,20 @@ impl BackdropView {
             }
             // A kind of a different class: the caller must create a new
             // backdrop. Keep the old state rather than half-applying.
-            _ => return,
+            _ => return false,
         }
         self.applied.set(Some(next));
+        true
     }
 }
 
 fn ns_color([r, g, b, a]: [f32; 4]) -> Retained<NSColor> {
-    NSColor::colorWithSRGBRed_green_blue_alpha(f64::from(r), f64::from(g), f64::from(b), f64::from(a))
+    NSColor::colorWithSRGBRed_green_blue_alpha(
+        f64::from(r),
+        f64::from(g),
+        f64::from(b),
+        f64::from(a),
+    )
 }
 
 fn vibrancy_material(material: VibrancyMaterial) -> NSVisualEffectMaterial {

@@ -109,12 +109,30 @@ impl NativeBackdrop {
 
     /// Updates material properties. Cheap when nothing changed: AppKit is
     /// only touched for properties that differ from the last call.
+    ///
+    /// A kind backed by a different AppKit class (glass vs vibrancy) cannot be
+    /// applied in place: it is ignored and [`kind`](Self::kind) keeps
+    /// reporting the previous kind. Create a new backdrop instead.
     pub fn configure(&self, kind: BackdropKind, corner_radius: f32) {
-        self.kind.set(kind);
         #[cfg(target_os = "macos")]
-        self.inner.configure(kind, corner_radius);
+        if self.inner.configure(kind, corner_radius) {
+            self.kind.set(kind);
+        }
         #[cfg(not(target_os = "macos"))]
-        let _ = corner_radius;
+        {
+            let _ = corner_radius;
+            self.kind.set(kind);
+        }
+    }
+
+    /// Forces the material's light/dark appearance (`None` follows the
+    /// window). PRISM sets this from its resolved appearance so native
+    /// materials match app content when the app overrides the system mode.
+    pub fn set_appearance(&self, dark: Option<bool>) {
+        #[cfg(target_os = "macos")]
+        self.inner.set_appearance(dark);
+        #[cfg(not(target_os = "macos"))]
+        let _ = dark;
     }
 
     /// The kind this backdrop was last configured with.

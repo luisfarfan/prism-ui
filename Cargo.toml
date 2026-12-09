@@ -16,7 +16,6 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/prism-ui/prism-ui"
 authors = ["PRISM UI contributors"]
 keywords = ["gpui", "design-system", "ui", "desktop", "liquid-glass"]
 categories = ["gui"]

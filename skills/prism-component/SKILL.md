@@ -1,0 +1,28 @@
+---
+name: prism-component
+description: Add or change a component inside the PRISM UI repository (prism-components crate) including Gallery story, accessibility, tests and visual goldens. Use when working in the PRISM repo on components, tokens, materials or the Gallery.
+---
+
+# Adding a PRISM component
+
+Follow `AGENTS.md`. Steps:
+
+1. **Search first**: `prism-components/src/*`, `gpui_kit::base`,
+   `gpui_kit::component`. Prefer composing or theming what exists.
+2. **Behavior**: wrap a `gpui_kit::base` behavior for anything interactive.
+3. **Builder**: `#[derive(IntoElement)] pub struct X { id: ElementId, … }` +
+   `impl RenderOnce`. Callbacks `Rc<dyn Fn(.., &mut Window, &mut App)>`.
+4. **Styling**: tokens via `cx.prism()`; per-language composition via
+   `match cx.prism().language()`. Animate with `animated_value`.
+5. **Accessibility**: role, `accessibility_label`, `aria_selected` /
+   `aria_toggled` / position-in-set where relevant; `focus_ring(..)`.
+6. **Export** from `lib.rs`; add to `prism_ui::prelude` if common.
+7. **Gallery**: story with variants, states, code sample in
+   `apps/gallery/src/pages/`.
+8. **Tests**: `crates/prism-components/tests/ui.rs` (click/keys, role, label,
+   disabled) and add to the sheet in `tests/rendering.rs`; inspect
+   `target/prism-visual/` diffs, then `PRISM_UPDATE_GOLDENS=1`.
+9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace`; on macOS
+   also `--test native_lifecycle` if you touched surfaces/materials.
+10. **Evidence**: `scripts/capture-gallery.sh docs/evidence page:language:mode`
+    for visible changes.

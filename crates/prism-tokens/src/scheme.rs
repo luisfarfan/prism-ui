@@ -50,6 +50,8 @@ pub struct SemanticColors {
     pub accent_text: Rgba,
     /// Text and icons on `accent`.
     pub on_accent: Rgba,
+    /// Thumbs of switches and sliders (white in every language and mode).
+    pub knob: Rgba,
     /// Neutral control fill (secondary buttons, segmented tracks).
     pub control: Rgba,
     pub control_hover: Rgba,
@@ -81,24 +83,44 @@ struct Neutrals {
 fn neutrals(language: VisualLanguage, brand: Rgba) -> Neutrals {
     match language {
         // Apple system grays are very slightly cool.
-        VisualLanguage::LiquidGlass => Neutrals { hue: 265.0, chroma: 0.006 },
+        VisualLanguage::LiquidGlass => Neutrals {
+            hue: 265.0,
+            chroma: 0.006,
+        },
         // Material neutrals carry the seed's hue.
-        VisualLanguage::MaterialExpressive => Neutrals { hue: brand.to_oklch().h, chroma: 0.018 },
+        VisualLanguage::MaterialExpressive => Neutrals {
+            hue: brand.to_oklch().h,
+            chroma: 0.018,
+        },
         // Slate.
-        VisualLanguage::Professional => Neutrals { hue: 258.0, chroma: 0.012 },
-        VisualLanguage::Minimal => Neutrals { hue: 0.0, chroma: 0.0 },
+        VisualLanguage::Professional => Neutrals {
+            hue: 258.0,
+            chroma: 0.012,
+        },
+        VisualLanguage::Minimal => Neutrals {
+            hue: 0.0,
+            chroma: 0.0,
+        },
     }
 }
 
 fn status(hue: f32, chroma: f32, appearance: Appearance, bg: Rgba, high: bool) -> StatusColors {
     let p = TonalPalette::new(hue, chroma);
     let dark = appearance.is_dark();
-    let base = p.tone(if dark { 70.0 } else { 58.0 });
-    let subtle = p.tone(if dark { 26.0 } else { 95.0 });
     let ratio = if high { 7.0 } else { 4.5 };
+    let base = p.tone(if dark { 70.0 } else { 58.0 });
+    // Solid badges put `on_base` text on `base`: that pair is body text.
+    let on_base = on_color(base);
+    let base = ensure_contrast(base, on_base, ratio);
+    let subtle = p.tone(if dark { 26.0 } else { 95.0 });
     let text = ensure_contrast(p.tone(if dark { 82.0 } else { 40.0 }), subtle, ratio);
     let text = ensure_contrast(text, bg, ratio);
-    StatusColors { base, subtle, text, on_base: on_color(base) }
+    StatusColors {
+        base,
+        subtle,
+        text,
+        on_base,
+    }
 }
 
 impl SemanticColors {
@@ -132,9 +154,23 @@ impl SemanticColors {
 
         let ink = np.tone(if dark { 96.0 } else { 12.0 });
         let text = ensure_contrast(ink, background, if high { 12.0 } else { 9.0 });
-        let secondary_t = if high { if dark { 82.0 } else { 30.0 } } else if dark { 72.0 } else { 42.0 };
-        let text_secondary = ensure_contrast(np.tone(secondary_t), background, if high { 7.0 } else { 4.5 });
-        let text_tertiary = ensure_contrast(np.tone(if dark { 58.0 } else { 56.0 }), background, if high { 4.5 } else { 3.0 });
+        let secondary_t = if high {
+            if dark { 82.0 } else { 30.0 }
+        } else if dark {
+            72.0
+        } else {
+            42.0
+        };
+        let text_secondary = ensure_contrast(
+            np.tone(secondary_t),
+            background,
+            if high { 7.0 } else { 4.5 },
+        );
+        let text_tertiary = ensure_contrast(
+            np.tone(if dark { 58.0 } else { 56.0 }),
+            background,
+            if high { 4.5 } else { 3.0 },
+        );
         let text_disabled = np.tone(if dark { 40.0 } else { 74.0 });
 
         let border_alpha = match (language, high) {
@@ -146,7 +182,9 @@ impl SemanticColors {
         };
         let line = if dark { Rgba::WHITE } else { Rgba::BLACK };
         let border = line.with_alpha(border_alpha).over(background);
-        let border_strong = line.with_alpha((border_alpha * 2.0).min(0.6)).over(background);
+        let border_strong = line
+            .with_alpha((border_alpha * 2.0).min(0.6))
+            .over(background);
         let separator = line.with_alpha(border_alpha * 0.8).over(background);
 
         // Accent: keep the brand hue; tune lightness for legibility of
@@ -161,12 +199,18 @@ impl SemanticColors {
         let accent = ensure_contrast(accent, on_accent, if high { 7.0 } else { 4.5 });
         let shift = |c: Rgba, dl: f32| {
             let l = c.to_oklch();
-            Oklch { l: (l.l + dl).clamp(0.0, 1.0), ..l }.to_rgba()
+            Oklch {
+                l: (l.l + dl).clamp(0.0, 1.0),
+                ..l
+            }
+            .to_rgba()
         };
         let toward = if accent.is_dark() { 0.06 } else { -0.06 };
         let accent_hover = shift(accent, toward * 0.6);
         let accent_pressed = shift(accent, toward * 1.2);
-        let accent_subtle = accent.with_alpha(if dark { 0.24 } else { 0.14 }).over(background);
+        let accent_subtle = accent
+            .with_alpha(if dark { 0.24 } else { 0.14 })
+            .over(background);
         let accent_text = ensure_contrast(
             if seed_lch.c < 0.03 { text } else { accent },
             background,
@@ -180,9 +224,12 @@ impl SemanticColors {
                 ap.neutral(0.03).tone(if dark { 34.0 } else { 82.0 }),
             ),
             _ => (
-                line.with_alpha(if dark { 0.10 } else { 0.055 }).over(surface),
-                line.with_alpha(if dark { 0.15 } else { 0.085 }).over(surface),
-                line.with_alpha(if dark { 0.21 } else { 0.12 }).over(surface),
+                line.with_alpha(if dark { 0.10 } else { 0.055 })
+                    .over(surface),
+                line.with_alpha(if dark { 0.15 } else { 0.085 })
+                    .over(surface),
+                line.with_alpha(if dark { 0.21 } else { 0.12 })
+                    .over(surface),
             ),
         };
 
@@ -191,7 +238,11 @@ impl SemanticColors {
         let selection = accent.with_alpha(if dark { 0.38 } else { 0.24 });
         let focus_ring = accent.with_alpha(if high { 1.0 } else { 0.55 });
 
-        let glass_tint = if dark { Rgba::BLACK.with_alpha(0.12) } else { Rgba::WHITE.with_alpha(0.10) };
+        let glass_tint = if dark {
+            Rgba::BLACK.with_alpha(0.12)
+        } else {
+            Rgba::WHITE.with_alpha(0.10)
+        };
         let glass_edge = Rgba::WHITE.with_alpha(if dark { 0.16 } else { 0.55 });
         let translucent_fill = surface.with_alpha(if dark { 0.82 } else { 0.78 });
 
@@ -216,6 +267,7 @@ impl SemanticColors {
             accent_subtle,
             accent_text,
             on_accent,
+            knob: Rgba::WHITE,
             control,
             control_hover,
             control_pressed,
@@ -257,6 +309,7 @@ impl SemanticColors {
             ("accent_subtle", self.accent_subtle),
             ("accent_text", self.accent_text),
             ("on_accent", self.on_accent),
+            ("knob", self.knob),
             ("control", self.control),
             ("control_hover", self.control_hover),
             ("selection", self.selection),
@@ -279,7 +332,12 @@ mod tests {
         for language in VisualLanguage::ALL {
             for appearance in [Appearance::Light, Appearance::Dark] {
                 for contrast in [ContrastLevel::Standard, ContrastLevel::High] {
-                    for brand in [None, Some(Rgba::hex(0xFF9F0A)), Some(Rgba::hex(0x00C7BE)), Some(Rgba::hex(0xE0E0E0))] {
+                    for brand in [
+                        None,
+                        Some(Rgba::hex(0xFF9F0A)),
+                        Some(Rgba::hex(0x00C7BE)),
+                        Some(Rgba::hex(0xE0E0E0)),
+                    ] {
                         out.push(ThemeConfig {
                             language,
                             appearance,
@@ -306,20 +364,32 @@ mod tests {
             let label = format!("{:?}", config);
             assert!(c.text.contrast(c.background) >= 7.0, "text {label}");
             assert!(c.text.contrast(c.surface) >= 7.0, "text/surface {label}");
-            assert!(c.text_secondary.contrast(c.background) >= if high { 7.0 } else { 4.5 }, "secondary {label}");
+            assert!(
+                c.text_secondary.contrast(c.background) >= if high { 7.0 } else { 4.5 },
+                "secondary {label}"
+            );
             assert!(c.on_accent.contrast(c.accent) >= 4.5, "on_accent {label}");
-            assert!(c.accent_text.contrast(c.background) >= 4.5, "accent_text {label}");
+            assert!(
+                c.accent_text.contrast(c.background) >= 4.5,
+                "accent_text {label}"
+            );
             for s in [c.success, c.warning, c.danger, c.info] {
                 assert!(s.text.contrast(s.subtle) >= 4.5, "status {label}");
-                assert!(s.on_base.contrast(s.base) >= 3.0, "status base {label}");
+                assert!(s.on_base.contrast(s.base) >= 4.5, "status base {label}");
             }
         }
     }
 
     #[test]
     fn appearance_inverts_luminance() {
-        let light = SemanticColors::generate(&ThemeConfig::new(VisualLanguage::LiquidGlass, Appearance::Light));
-        let dark = SemanticColors::generate(&ThemeConfig::new(VisualLanguage::LiquidGlass, Appearance::Dark));
+        let light = SemanticColors::generate(&ThemeConfig::new(
+            VisualLanguage::LiquidGlass,
+            Appearance::Light,
+        ));
+        let dark = SemanticColors::generate(&ThemeConfig::new(
+            VisualLanguage::LiquidGlass,
+            Appearance::Dark,
+        ));
         assert!(light.background.luminance() > 0.8);
         assert!(dark.background.luminance() < 0.05);
     }
@@ -327,7 +397,8 @@ mod tests {
     #[test]
     fn brand_changes_accent_hue() {
         let orange = SemanticColors::generate(
-            &ThemeConfig::new(VisualLanguage::Professional, Appearance::Light).brand(Rgba::hex(0xFF6B00)),
+            &ThemeConfig::new(VisualLanguage::Professional, Appearance::Light)
+                .brand(Rgba::hex(0xFF6B00)),
         );
         let h = orange.accent.to_oklch().h;
         assert!((30.0..80.0).contains(&h), "hue {h}");
@@ -335,9 +406,18 @@ mod tests {
 
     #[test]
     fn languages_produce_distinct_schemes() {
-        let a = SemanticColors::generate(&ThemeConfig::new(VisualLanguage::LiquidGlass, Appearance::Light));
-        let b = SemanticColors::generate(&ThemeConfig::new(VisualLanguage::MaterialExpressive, Appearance::Light));
-        let c = SemanticColors::generate(&ThemeConfig::new(VisualLanguage::Minimal, Appearance::Light));
+        let a = SemanticColors::generate(&ThemeConfig::new(
+            VisualLanguage::LiquidGlass,
+            Appearance::Light,
+        ));
+        let b = SemanticColors::generate(&ThemeConfig::new(
+            VisualLanguage::MaterialExpressive,
+            Appearance::Light,
+        ));
+        let c = SemanticColors::generate(&ThemeConfig::new(
+            VisualLanguage::Minimal,
+            Appearance::Light,
+        ));
         assert_ne!(a.accent, b.accent);
         assert_ne!(a.background, c.background);
     }

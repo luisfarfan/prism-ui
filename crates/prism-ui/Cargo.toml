@@ -1,9 +1,29 @@
 [package]
 name = "prism-ui"
+description = "PRISM UI: a native, adaptive design system for GPUI desktop apps (facade crate)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+readme = "README.md"
+keywords = ["gpui", "ui", "design-system", "macos", "liquid-glass"]
+categories = ["gui"]
+
+[dependencies]
+gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+prism-tokens.workspace = true
+prism-motion.workspace = true
+prism-materials.workspace = true
+prism-platform.workspace = true
+prism-components.workspace = true
+anyhow.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false }
+
+[[bench]]
+name = "core"
+harness = false

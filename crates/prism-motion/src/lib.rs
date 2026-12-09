@@ -50,7 +50,7 @@ impl Spring {
         }
         let w0 = self.omega();
         let z = self.damping.max(0.0);
-        let x = if z < 1.0 {
+        if z < 1.0 {
             let wd = w0 * (1.0 - z * z).sqrt();
             let envelope = (-z * w0 * t).exp();
             1.0 - envelope * ((wd * t).cos() + (z * w0 / wd) * (wd * t).sin())
@@ -61,8 +61,7 @@ impl Spring {
             let r1 = -w0 * (z - s);
             let r2 = -w0 * (z + s);
             1.0 - (r2 * (r1 * t).exp() - r1 * (r2 * t).exp()) / (r2 - r1)
-        };
-        x
+        }
     }
 
     /// Time after which the spring stays within `epsilon` of rest.
@@ -187,11 +186,19 @@ impl Transition {
     };
 
     pub fn bezier(ms: u64, curve: CubicBezier) -> Self {
-        Self { duration: Duration::from_millis(ms), curve: Curve::Bezier(curve), spatial: true }
+        Self {
+            duration: Duration::from_millis(ms),
+            curve: Curve::Bezier(curve),
+            spatial: true,
+        }
     }
 
     pub fn spring(spring: Spring) -> Self {
-        Self { duration: spring.settle_time(0.002), curve: Curve::Spring(spring), spatial: true }
+        Self {
+            duration: spring.settle_time(0.002),
+            curve: Curve::Spring(spring),
+            spatial: true,
+        }
     }
 
     /// Value at normalised progress `p` (`0..=1`). Springs may overshoot 1.
@@ -262,6 +269,17 @@ impl MotionRole {
     }
 }
 
+/// A repeating (looping) animation, as opposed to a one-shot transition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Loop {
+    /// One rotation of an activity spinner.
+    Spinner,
+    /// One sweep of an indeterminate progress bar.
+    IndeterminateProgress,
+    /// One pulse of a loading skeleton.
+    Shimmer,
+}
+
 /// A language's motion personality plus the user's reduced-motion setting.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionScheme {
@@ -271,7 +289,22 @@ pub struct MotionScheme {
 
 impl MotionScheme {
     pub const fn new(language: VisualLanguage, reduce_motion: bool) -> Self {
-        Self { language, reduce_motion }
+        Self {
+            language,
+            reduce_motion,
+        }
+    }
+
+    /// The period of a repeating animation. Under Reduce Motion spinners
+    /// slow down; progress sweeps and shimmers should not run at all (this
+    /// still returns their nominal period).
+    pub fn loop_period(&self, kind: Loop) -> Duration {
+        Duration::from_millis(match kind {
+            Loop::Spinner if self.reduce_motion => 2400,
+            Loop::Spinner => 900,
+            Loop::IndeterminateProgress => 1400,
+            Loop::Shimmer => 1600,
+        })
     }
 
     /// The transition for `role`.
@@ -304,21 +337,29 @@ impl MotionScheme {
                 R::StateChange => Transition::spring(Spring::EXPRESSIVE),
                 R::Enter | R::Expand => Transition::spring(Spring::new(0.5, 0.7)),
                 R::Navigate => Transition::bezier(450, CubicBezier::EMPHASIZED_DECELERATE),
-                R::Exit | R::Collapse => Transition::bezier(200, CubicBezier::EMPHASIZED_ACCELERATE),
+                R::Exit | R::Collapse => {
+                    Transition::bezier(200, CubicBezier::EMPHASIZED_ACCELERATE)
+                }
                 R::Emphasis => Transition::spring(Spring::new(0.55, 0.55)),
             },
             // Productivity: short, critically damped, never bouncy.
             VisualLanguage::Professional => match role {
                 R::Micro => Transition::bezier(80, CubicBezier::STANDARD),
                 R::StateChange => Transition::bezier(120, CubicBezier::STANDARD),
-                R::Enter | R::Expand | R::Navigate => Transition::bezier(160, CubicBezier::FLUENT_DECELERATE),
-                R::Exit | R::Collapse => Transition::bezier(110, CubicBezier::EMPHASIZED_ACCELERATE),
+                R::Enter | R::Expand | R::Navigate => {
+                    Transition::bezier(160, CubicBezier::FLUENT_DECELERATE)
+                }
+                R::Exit | R::Collapse => {
+                    Transition::bezier(110, CubicBezier::EMPHASIZED_ACCELERATE)
+                }
                 R::Emphasis => Transition::bezier(200, CubicBezier::STANDARD),
             },
             VisualLanguage::Minimal => match role {
                 R::Micro => Transition::bezier(100, CubicBezier::EASE_IN_OUT),
                 R::StateChange => Transition::bezier(160, CubicBezier::EASE_IN_OUT),
-                R::Enter | R::Expand | R::Navigate => Transition::bezier(200, CubicBezier::STANDARD),
+                R::Enter | R::Expand | R::Navigate => {
+                    Transition::bezier(200, CubicBezier::STANDARD)
+                }
                 R::Exit | R::Collapse => Transition::bezier(140, CubicBezier::EASE_IN_OUT),
                 R::Emphasis => Transition::bezier(220, CubicBezier::STANDARD),
             },
@@ -361,7 +402,12 @@ pub struct Animated {
 
 impl Animated {
     pub fn new(value: f32) -> Self {
-        Self { from: value, to: value, start: None, transition: Transition::INSTANT }
+        Self {
+            from: value,
+            to: value,
+            start: None,
+            transition: Transition::INSTANT,
+        }
     }
 
     pub fn target(&self) -> f32 {
@@ -417,7 +463,13 @@ mod tests {
 
     #[test]
     fn springs_start_at_zero_and_settle_at_one() {
-        for s in [Spring::SNAPPY, Spring::SMOOTH, Spring::BOUNCY, Spring::EXPRESSIVE, Spring::new(0.4, 1.6)] {
+        for s in [
+            Spring::SNAPPY,
+            Spring::SMOOTH,
+            Spring::BOUNCY,
+            Spring::EXPRESSIVE,
+            Spring::new(0.4, 1.6),
+        ] {
             assert_eq!(s.value(0.0), 0.0);
             let settle = s.settle_time(0.002).as_secs_f32();
             assert!((s.value(settle + 0.05) - 1.0).abs() < 0.003, "{s:?}");
@@ -427,7 +479,11 @@ mod tests {
 
     #[test]
     fn overshoot_only_when_underdamped() {
-        let max = |s: Spring| (0..400).map(|i| s.value(i as f32 / 200.0)).fold(0.0_f32, f32::max);
+        let max = |s: Spring| {
+            (0..400)
+                .map(|i| s.value(i as f32 / 200.0))
+                .fold(0.0_f32, f32::max)
+        };
         assert!(max(Spring::BOUNCY) > 1.02);
         assert!(max(Spring::SNAPPY) <= 1.0001);
         assert!(Spring::BOUNCY.overshoots() && !Spring::SNAPPY.overshoots());
@@ -435,7 +491,11 @@ mod tests {
 
     #[test]
     fn bezier_endpoints_and_monotonic() {
-        for b in [CubicBezier::STANDARD, CubicBezier::EASE_IN_OUT, CubicBezier::EMPHASIZED_DECELERATE] {
+        for b in [
+            CubicBezier::STANDARD,
+            CubicBezier::EASE_IN_OUT,
+            CubicBezier::EMPHASIZED_DECELERATE,
+        ] {
             assert!(b.y(0.0).abs() < 1e-4);
             assert!((b.y(1.0) - 1.0).abs() < 1e-4);
             let mut last = -1.0;
@@ -472,7 +532,10 @@ mod tests {
                 assert!(!s.overshoots());
             }
         }
-        assert!(pro.transition(MotionRole::Enter).duration < glass.transition(MotionRole::Enter).duration);
+        assert!(
+            pro.transition(MotionRole::Enter).duration
+                < glass.transition(MotionRole::Enter).duration
+        );
     }
 
     #[test]

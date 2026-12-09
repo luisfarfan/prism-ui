@@ -32,7 +32,9 @@ fn backdrop_layer(
     cx: &mut App,
 ) -> Option<NativeView> {
     let state = window.use_keyed_state(
-        ElementId::Name(format!("spike-{key}-{}", matches!(kind, BackdropKind::Glass { .. })).into()),
+        ElementId::Name(
+            format!("spike-{key}-{}", matches!(kind, BackdropKind::Glass { .. })).into(),
+        ),
         cx,
         |window, cx| NativeBackdrop::new(kind, window, cx).ok(),
     );
@@ -61,7 +63,11 @@ fn button(id: &'static str, label: String) -> Stateful<Div> {
 impl Render for Spike {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let glass = BackdropKind::Glass {
-            style: if self.clear { GlassStyle::Clear } else { GlassStyle::Regular },
+            style: if self.clear {
+                GlassStyle::Clear
+            } else {
+                GlassStyle::Regular
+            },
             tint: self.tinted.then_some([0.25, 0.45, 1.0, 0.35]),
         };
         let sidebar_glass = backdrop_layer("sidebar", glass, 18.0, window, cx);
@@ -72,16 +78,17 @@ impl Render for Spike {
         };
         let vibrancy = backdrop_layer(
             "vibrancy",
-            BackdropKind::Vibrancy { material: VibrancyMaterial::HudWindow, emphasized: false },
+            BackdropKind::Vibrancy {
+                material: VibrancyMaterial::HudWindow,
+                emphasized: false,
+            },
             14.0,
             window,
             cx,
         );
 
         let report = self.caps.report();
-        let surface = |view: Option<NativeView>| {
-            div().absolute().inset_0().children(view)
-        };
+        let surface = |view: Option<NativeView>| div().absolute().inset_0().children(view);
 
         div()
             .size_full()
@@ -181,12 +188,23 @@ fn main() {
                 appears_transparent: true,
                 traffic_light_position: Some(point(px(22.), px(22.))),
             }),
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(980.), px(680.)), cx))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(980.), px(680.)),
+                cx,
+            ))),
             window_background: WindowBackgroundAppearance::Transparent,
             ..Default::default()
         };
         cx.open_window(options, |_, cx| {
-            cx.new(|_| Spike { caps, show_card: true, clear: false, tinted: false, radius: 20.0, clicks: 0 })
+            cx.new(|_| Spike {
+                caps,
+                show_card: true,
+                clear: false,
+                tinted: false,
+                radius: 20.0,
+                clicks: 0,
+            })
         })
         .detach_and_log_err(cx);
         cx.activate(true);

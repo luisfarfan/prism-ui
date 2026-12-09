@@ -1,1 +1,97 @@
-fn main() {}
+//! PRISM Gallery — the native component explorer for PRISM UI.
+//!
+//! ```text
+//! prism-gallery [--page <slug>] [--language liquid-glass|material-expressive|professional|minimal]
+//!               [--mode system|light|dark] [--backdrop] [--bench]
+//! ```
+
+mod app;
+mod backdrop;
+mod data;
+mod pages;
+mod story;
+
+use std::sync::OnceLock;
+use std::time::Instant;
+
+use prism_ui::gpui::{AppContext as _, size};
+use prism_ui::prelude::*;
+
+static STARTED: OnceLock<Instant> = OnceLock::new();
+
+pub fn started() -> Instant {
+    *STARTED.get_or_init(Instant::now)
+}
+
+struct Args {
+    page: app::Page,
+    language: Option<VisualLanguage>,
+    mode: ColorMode,
+    backdrop: bool,
+    bench: bool,
+}
+
+fn parse_args() -> Args {
+    let mut args = Args {
+        page: app::Page::Overview,
+        language: None,
+        mode: ColorMode::System,
+        backdrop: false,
+        bench: false,
+    };
+    let mut it = std::env::args().skip(1);
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--page" => {
+                if let Some(p) = it.next().and_then(|s| app::Page::from_slug(&s)) {
+                    args.page = p;
+                }
+            }
+            "--language" => args.language = it.next().and_then(|s| VisualLanguage::from_slug(&s)),
+            "--mode" => {
+                args.mode = match it.next().as_deref() {
+                    Some("light") => ColorMode::Light,
+                    Some("dark") => ColorMode::Dark,
+                    _ => ColorMode::System,
+                }
+            }
+            "--backdrop" => args.backdrop = true,
+            "--bench" => args.bench = true,
+            "--help" | "-h" => {
+                println!(
+                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--backdrop] [--bench]"
+                );
+                println!(
+                    "pages: {}",
+                    app::Page::all()
+                        .map(|p| p.slug())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                std::process::exit(0);
+            }
+            _ => {}
+        }
+    }
+    args
+}
+
+fn main() {
+    started();
+    let args = parse_args();
+    let mut settings = PrismSettings::default().color_mode(args.mode);
+    if let Some(l) = args.language {
+        settings = settings.language(l);
+    }
+    let (page, bench, with_backdrop) = (args.page, args.bench, args.backdrop);
+    prism_ui::run(settings, move |cx| {
+        app::bind_keys(cx);
+        if with_backdrop {
+            backdrop::open(cx);
+        }
+        prism_ui::open_window("PRISM Gallery", size(1320., 860.), cx, move |window, cx| {
+            cx.new(|cx| app::Gallery::new(page, bench, window, cx))
+        });
+        cx.activate(true);
+    });
+}
