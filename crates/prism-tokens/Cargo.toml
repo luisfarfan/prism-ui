@@ -1,0 +1,17 @@
+[package]
+name = "prism-tokens"
+description = "PRISM UI design tokens: color science (OKLCH, WCAG contrast), dynamic palettes, typography, spacing, shape, elevation and the four visual languages. No GPUI dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]

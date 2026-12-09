@@ -1,0 +1,18 @@
+[package]
+name = "prism-motion"
+description = "PRISM UI motion engine: analytic springs, cubic-bezier curves, per-language motion schemes and reduced-motion policy. No GPUI dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+prism-tokens.workspace = true

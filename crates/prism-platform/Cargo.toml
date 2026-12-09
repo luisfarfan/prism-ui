@@ -1,0 +1,25 @@
+[package]
+name = "prism-platform"
+description = "PRISM UI platform layer: capability detection and native material hosting (AppKit Liquid Glass, vibrancy, Windows Mica/Acrylic, Linux compositor blur)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "x11"] }
+anyhow.workspace = true
+raw-window-handle.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true

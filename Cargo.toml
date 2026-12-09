@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/prism-tokens",
+    "crates/prism-motion",
+    "crates/prism-materials",
+    "crates/prism-platform",
+    "crates/prism-components",
+    "crates/prism-ui",
+    "apps/gallery",
+]
+default-members = ["apps/gallery"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/prism-ui/prism-ui"
+authors = ["PRISM UI contributors"]
+keywords = ["gpui", "design-system", "ui", "desktop", "liquid-glass"]
+categories = ["gui"]
+
+[workspace.dependencies]
+prism-tokens = { path = "crates/prism-tokens", version = "0.1.0" }
+prism-motion = { path = "crates/prism-motion", version = "0.1.0" }
+prism-materials = { path = "crates/prism-materials", version = "0.1.0" }
+prism-platform = { path = "crates/prism-platform", version = "0.1.0" }
+prism-components = { path = "crates/prism-components", version = "0.1.0" }
+prism-ui = { path = "crates/prism-ui", version = "0.1.0" }
+
+gpui-kit = { version = "=0.13.0" }
+anyhow = "1"
+raw-window-handle = "0.6"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "allow"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+
+[profile.dev]
+debug = "limited"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
