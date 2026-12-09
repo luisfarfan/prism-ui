@@ -1,0 +1,17 @@
+# Native overlay host: window-server listing per --demo-overlay (gpui-pre, release, macOS 27.2.1)
+# main window 1294x844 at (217,153); overlay anchored at window point (560,330)
+## popover
+9831 owner=PRISM Gallery layer=0 name=Rename environment x=764 y=482 w=340 h=190
+9830 owner=PRISM Gallery layer=0 name=PRISM Gallery x=217 y=153 w=1294 h=844
+## menu
+9833 owner=PRISM Gallery layer=0 name=Actions x=764 y=482 w=220 h=196
+9832 owner=PRISM Gallery layer=0 name=PRISM Gallery x=217 y=153 w=1294 h=844
+## palette
+9835 owner=PRISM Gallery layer=0 name=Command palette x=604 y=305 w=520 h=380
+9834 owner=PRISM Gallery layer=0 name=PRISM Gallery x=217 y=153 w=1294 h=844
+## tooltip
+9837 owner=PRISM Gallery layer=0 name= x=764 y=482 w=300 h=34
+9836 owner=PRISM Gallery layer=0 name=PRISM Gallery x=217 y=153 w=1294 h=844
+## hud
+9839 owner=PRISM Gallery layer=0 name= x=754 y=385 w=220 h=140
+9838 owner=PRISM Gallery layer=0 name=PRISM Gallery x=217 y=153 w=1294 h=844

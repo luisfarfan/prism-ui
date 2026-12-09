@@ -37,6 +37,9 @@ pub enum Page {
     Shape,
     Motion,
     Materials,
+    NativeOverlays,
+    Refraction,
+    Playground,
     Diagnostics,
     Buttons,
     Selection,
@@ -63,6 +66,9 @@ impl Page {
                 Page::Shape,
                 Page::Motion,
                 Page::Materials,
+                Page::NativeOverlays,
+                Page::Refraction,
+                Page::Playground,
                 Page::Diagnostics,
             ],
         ),
@@ -103,6 +109,9 @@ impl Page {
             Page::Shape => "Shape & Space",
             Page::Motion => "Motion",
             Page::Materials => "Materials",
+            Page::NativeOverlays => "Native Overlays",
+            Page::Refraction => "Refraction Lab",
+            Page::Playground => "Token Playground",
             Page::Diagnostics => "Diagnostics",
             Page::Buttons => "Buttons",
             Page::Selection => "Selection",
@@ -138,6 +147,9 @@ impl Page {
             Page::Shape => IconName::Frame,
             Page::Motion => IconName::Zap,
             Page::Materials => IconName::Layers,
+            Page::NativeOverlays => IconName::PanelTop,
+            Page::Refraction => IconName::Sparkles,
+            Page::Playground => IconName::SlidersHorizontal,
             Page::Diagnostics => IconName::Gauge,
             Page::Buttons => IconName::MousePointerClick,
             Page::Selection => IconName::SquareCheck,
@@ -156,7 +168,7 @@ impl Page {
 
     /// Pages that manage their own scrolling and fill the window.
     pub const fn fills(self) -> bool {
-        matches!(self, Page::Workspace | Page::Secrets)
+        matches!(self, Page::Workspace | Page::Secrets | Page::Refraction)
     }
 }
 
@@ -169,6 +181,9 @@ pub struct Bench {
     pub last: Option<Instant>,
     pub target_frames: usize,
 }
+
+/// Overlay to open at startup (`--demo-overlay`), for evidence capture.
+pub static DEMO_OVERLAY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 pub struct Gallery {
     pub page: Page,
@@ -212,11 +227,32 @@ pub struct Gallery {
     pub reveal: bool,
     pub settings_tab: usize,
     pub workspace_tab: usize,
+    pub overlay: Option<NativeOverlay>,
+    pub last_menu_choice: Option<SharedString>,
+    pub refraction_scroll: ScrollHandle,
+    pub refraction_auto: bool,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Gallery {
+    /// Opens `--demo-overlay` shortly after the first frame.
+    fn schedule_demo_overlay(window: &mut Window, cx: &mut Context<Self>) {
+        let Some(kind) = DEMO_OVERLAY.get() else {
+            return;
+        };
+        cx.spawn_in(window, async move |g, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(700))
+                .await;
+            let _ = g.update_in(cx, |g, window, cx| {
+                crate::pages::open_demo_overlay(kind, g, window, cx)
+            });
+        })
+        .detach();
+    }
+
     pub fn new(page: Page, bench: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::schedule_demo_overlay(window, cx);
         let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(60.));
         let base_size = cx.prism().settings().text_size;
         let text_size = cx.new(|_| {
@@ -306,6 +342,10 @@ impl Gallery {
             reveal: false,
             settings_tab: 0,
             workspace_tab: 0,
+            overlay: None,
+            last_menu_choice: None,
+            refraction_scroll: ScrollHandle::new(),
+            refraction_auto: false,
             _subscriptions: subs,
         }
     }
@@ -438,7 +478,9 @@ impl Gallery {
                     .gap(px(8.))
                     .child(Icon::new(IconName::Diamond).size(18.).tone(Tone::Accent))
                     .child(Text::headline("PRISM"))
-                    .child(Badge::new("0.1").status(Status::Neutral)),
+                    .child(
+                        Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral),
+                    ),
             )
             .footer(
                 div()
@@ -537,6 +579,10 @@ impl Gallery {
             .iter()
             .position(|d| *d == s.density)
             .unwrap_or(1);
+        let policy_ix = PerformancePolicy::ALL
+            .iter()
+            .position(|p| *p == s.performance_policy)
+            .unwrap_or(0);
         let brands: [(Option<Rgba>, &str); 7] = [
             (None, "Language default"),
             (Some(Rgba::hex(0x0A84FF)), "Blue"),
@@ -644,6 +690,30 @@ impl Gallery {
                     .on_select(|ix, _, cx| Prism::update(cx, |s| s.density = Density::ALL[ix])),
             ))
             .child(
+                Field::new(
+                    "Performance policy",
+                    SegmentedControl::new("inspector-policy")
+                        .size(ControlSize::Small)
+                        .full_width()
+                        .options(PerformancePolicy::ALL.iter().map(|p| p.name()))
+                        .selected(policy_ix)
+                        .on_select(|ix, _, cx| {
+                            Prism::update(cx, |s| {
+                                s.performance_policy = PerformancePolicy::ALL[ix]
+                            })
+                        }),
+                )
+                .description(match s.performance_policy {
+                    PerformancePolicy::Balanced => {
+                        "Native chrome, emulated inline cards, 8 in-window native materials per window."
+                    }
+                    PerformancePolicy::Performance => {
+                        "In-window surfaces emulated; native only in overlay windows."
+                    }
+                    PerformancePolicy::VisualFidelity => "Every native material, no budget.",
+                }),
+            )
+            .child(
                 Field::new("Text size", prism_ui::kit::Slider::new(&self.text_size))
                     .description(format!("{} pt base", s.text_size)),
             )
@@ -746,13 +816,18 @@ impl Render for Gallery {
         let body = if page.fills() {
             div().size_full().child(content).into_any_element()
         } else {
-            div()
-                .id(SharedString::from(format!("page-{}", page.slug())))
-                .size_full()
-                .overflow_y_scroll()
-                .track_scroll(&self.page_scroll)
-                .child(content)
-                .into_any_element()
+            // Native surfaces inside pick this handle up and keep the page
+            // scrolling (limitation 12); pages pass no handles themselves.
+            prism_ui::scroll_scope(
+                &self.page_scroll,
+                div()
+                    .id(SharedString::from(format!("page-{}", page.slug())))
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.page_scroll)
+                    .child(content),
+            )
+            .into_any_element()
         };
         let sidebar = self.sidebar(cx);
         let toolbar = self.toolbar(cx);

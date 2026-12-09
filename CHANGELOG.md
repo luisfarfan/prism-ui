@@ -4,7 +4,127 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-09 — Performance First
+First published release; it includes everything developed as 0.2 (below).
+### Added
+- `PerformancePolicy` (`Balanced` default, `Performance`, `VisualFidelity`)
+  in `PrismSettings::performance_policy`, with a per-window native glass
+  budget (8 in Balanced) and reasons `RepetitiveContent`,
+  `PerformancePolicy`, `OverBudget` (ADR 0015).
+- `CompositionStats` / `diagnostics::composition()`: windows, materials,
+  shared layers and pending releases of the composition engine.
+- `diagnostics::set_detailed` (or `PRISM_DIAGNOSTICS`) for per-paint
+  rendered-state records; `diagnostics::forget_window`,
+  `native_materials_held`.
+- `NativeOverlay::error()`: why an overlay failed to open, and
+  `is_open()` no longer reports an overlay that never opened.
+- `prism_ui::open_window_with_options`.
+- `prism_platform::observe_system_changes` / `SystemObserver`,
+  `SystemConditions` (Low Power Mode, thermal state), `display_refresh_hz`;
+  `ProcessSample` gains wakeups and peak footprint.
+- `native_stress`: two windows, ~190 mounts and unmounts, Reduce
+  Transparency toggles, stacked glass and a window closed mid-run, checking
+  that every native surface is created and released.
+- Lab: benchmark categories (engine, design system, material, real app),
+  PRISM 0.2 baseline built from git, Kit-equivalent cards, glass-stack,
+  glass-churn (time to release), a real-application scenario, memory
+  breakdown from `footprint`, exact CPU ms/frame, missed vsyncs at 60 and
+  120 Hz, launch to first paint, footprint at release, +1 s and +3 s, run
+  conditions (window active, Low Power Mode, thermal state) recorded per
+  run, seeded random run order with cooldowns, unthrottled windows,
+  bootstrap confidence intervals on PRISM/Kit ratios, and provenance.
+- `scripts/perf_gate.py`: ratio-based performance gate against a frozen
+  reference (`docs/evidence/0.3/perf-reference.jsonl`), run in CI as a
+  non-blocking job.
+### Changed
+- `Text`, `Surface`, `Card`, `Stat` and the other stateless display
+  components render as plain elements instead of GPUI view elements:
+  PRISM's per-frame overhead over Kit on the 400-card scroll drops from
+  1.28× to 1.09× on gpui-fast and from 1.17× to 1.08× on gpui-pre
+  (ADR 0017). `Prism::ui_font`/`mono_font` no longer allocate.
+- The glass budget and diagnostics key surfaces by their global element
+  id, so equal local ids under different parents no longer collide; a
+  freed budget slot refreshes the window that was waiting for it.
+- gpui-fast composition: materials share GPUI surfaces by layer, all
+  below the window's overlay surface so popovers, menus and tooltips stay
+  on top; layer 0 paints into the overlay surface while nothing overlaps. The 6-glass scene's
+  footprint goes from 562 MB to 239 MB (overhead over Kit −83 %), the real app from 373 to 266 MB; stacked glass still needs one layer per depth (ADR 0014, docs/benchmarks-0.3.md).
+- Release of composited surfaces is scheduled on the executor when a
+  material drops, not on the next paint of another material.
+- System preferences are observed through notifications instead of a
+  500 ms poll (ADR 0016).
+- The diagnostics registry is a bounded map keyed per window. It writes
+  only on change, and does no per-paint work unless detailed mode is on.
+- The SF Symbols cache is an LRU of 512 entries that evicts one at a time
+  and frees the evicted image.
+### Fixed
+- Composited surfaces leaked until another `ComposedGlass` painted.
+- A failed `NativeOverlay` open, or a parent closing first, left the
+  handle reporting an open overlay.
+- `scripts/__pycache__` is no longer tracked.
+- Stacked composited glass covered popovers, menus and tooltips.
+- A release scheduled while the window was busy was lost; it now retries.
+- A composition surface whose removal failed was forgotten: it left the
+  books while still in the window. It now stays in
+  `CompositionStats::pending_release` until it is effectively released
+  (removed, or gone from the window's tree), including unused layers and a
+  window whose composition is momentarily unavailable. Retries use a bounded
+  backoff (6 attempts); past the bound no timer retries, the surface stays
+  counted and the next flush tries again.
+- `scripts/perf_gate.py --strict` passed when the run lacked scenarios,
+  backends (idle, glass-churn release) or metrics the reference had. A
+  missing case, an empty reference metric or a run that evaluated nothing
+  now fails under `--strict`; without it the gaps are listed as
+  `not measured`. Covered by `scripts/test_perf_gate.py`, run in CI.
+- A failed layer move left a surface painting on the wrong layer for a
+  frame; the frame is abandoned and redrawn.
+- The lab sampled `caffeinate`'s footprint instead of the lab's.
+- `native_lifecycle` and `native_stress` fail after 180 s instead of
+  hanging when the window gets no frames (display asleep).
+
+## [0.2.0] - never published separately (shipped in 0.3.0)
+### Added
+- Backend features: every GPUI-facing crate exposes `gpui-pre` (default)
+  and `gpui-fast`, mutually exclusive (ADR 0012); `Backend::current()`.
+- `NativeOverlay`: popovers, menus, palettes, HUDs and tooltips as child
+  `PopUp` windows with real native glass over app content; placement with
+  edge flipping and display clamping, Escape/blur dismissal, focus
+  restoration (ADR 0010).
+- Window-composited native glass on gpui-fast (`CompositedBackdrop`):
+  in-window glass refracts the app content scrolling beneath it
+  (`Placement::Floating`, `Samples::AppContent`) (ADR 0011).
+- `prism_materials::Strategy` (Native Glass, Rendered Glass, Portable) with
+  availability reasons; `Placement::{OverlayWindow, Floating}`;
+  `Samples`; reasons `NeedsWindowComposition`, `NoOverlayWindows`.
+- Diagnostics registry: requested vs resolved vs rendered material per
+  surface, and native errors (no longer discarded silently).
+- `scroll_scope`: native surfaces inside a scroll container forward wheel
+  events without passing a `ScrollHandle` to each surface.
+- Live system preferences: Reduce Transparency, Reduce Motion, Increase
+  Contrast and accent are re-read every 500 ms, also in the background.
+- `CustomLanguage` + `Prism::set_custom_language`: application-defined
+  visual languages on top of a built-in one.
+- `ProcessSample` (RSS, footprint, CPU time, billed energy).
+- `prism-lab` and `scripts/lab.py`: reproducible Kit vs PRISM × gpui-pre
+  vs gpui-fast (and isolated Bezel reference) benchmarks.
+- Gallery: Native Overlays and Refraction Lab pages, material diagnostics.
+- Docs: adoption guide for existing Kit apps, ADRs 0010–0013, upstream
+  proposals, benchmark report, publishing guide.
+### Changed
+- Material Expressive derives its roles from Material 3 HCT
+  (`gpui-kit-material-color`, 2025 spec) instead of OKLCH (ADR 0013).
+- CI: actions pinned to commit SHAs with an explicit toolchain; both
+  backends on macOS (Windows and Linux deferred); cargo-deny, package
+  dry-run, semver checks, lab smoke run.
+- `Surface::scroll_passthrough` is no longer needed inside `scroll_scope`.
+
+### Fixed
+- `Banner` titles wrap instead of widening the banner past its container.
+- `Symbol` paints on the first frame (synchronous decode, cached).
+- Native overlays: close with their parent, restore focus on `close()`, and
+  a blur no longer brings the parent in front of the window the user chose.
+- gpui-fast: composited surfaces are removed from the composition tree when
+  dropped.
 
 ## [0.1.0] - 2026-12-08
 ### Added

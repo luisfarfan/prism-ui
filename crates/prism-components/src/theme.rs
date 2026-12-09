@@ -2,10 +2,13 @@
 //! capabilities and motion, and keeps GPUI Component's theme in sync so the
 //! wrapped GPUI Kit widgets (inputs, tables, menus…) match PRISM.
 
+use std::rc::Rc;
+
 use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, Window, WindowAppearance, px};
 use prism_materials::{
-    Material, MaterialContext, Placement, Resolution, SurfaceRole, WindowBackground,
+    Material, MaterialContext, PerformancePolicy, Placement, Resolution, SurfaceRole,
+    WindowBackground,
 };
 use prism_motion::{MotionRole, MotionScheme, Transition};
 use prism_platform::{AccessibilityPreferences, Capabilities};
@@ -48,6 +51,8 @@ pub struct PrismSettings {
     pub increase_contrast: Option<bool>,
     /// Use the system accent color as brand when `brand` is `None`.
     pub follow_system_accent: bool,
+    /// Where native materials are worth their cost (default Balanced).
+    pub performance_policy: PerformancePolicy,
 }
 
 impl Default for PrismSettings {
@@ -62,6 +67,7 @@ impl Default for PrismSettings {
             reduce_motion: None,
             increase_contrast: None,
             follow_system_accent: false,
+            performance_policy: PerformancePolicy::Balanced,
         }
     }
 }
@@ -86,17 +92,94 @@ impl PrismSettings {
         self.density = density;
         self
     }
+
+    pub fn performance_policy(mut self, policy: PerformancePolicy) -> Self {
+        self.performance_policy = policy;
+        self
+    }
 }
+
+/// The token adjustment a [`CustomLanguage`] applies after resolution.
+type TokenTweak = Rc<dyn Fn(&ThemeConfig, &mut Tokens)>;
+
+/// A visual language defined by an application on top of a built-in one.
+///
+/// The base language decides component composition, materials and motion;
+/// `tweak` then edits the resolved tokens (colors, type scale, spacing,
+/// geometry, elevation) for every appearance, contrast level and density.
+/// Install it with [`Prism::set_custom_language`].
+///
+/// ```ignore
+/// let brand = CustomLanguage::new("Acme", VisualLanguage::Professional, |config, t| {
+///     t.geometry.radius_md = 4.0;
+///     if config.appearance.is_dark() {
+///         t.colors.background = Rgba::hex(0x0B1020);
+///     }
+/// });
+/// Prism::set_custom_language(cx, Some(brand));
+/// ```
+#[derive(Clone)]
+pub struct CustomLanguage {
+    name: SharedString,
+    base: VisualLanguage,
+    tweak: TokenTweak,
+}
+
+impl CustomLanguage {
+    pub fn new(
+        name: impl Into<SharedString>,
+        base: VisualLanguage,
+        tweak: impl Fn(&ThemeConfig, &mut Tokens) + 'static,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            base,
+            tweak: Rc::new(tweak),
+        }
+    }
+
+    pub fn name(&self) -> &SharedString {
+        &self.name
+    }
+
+    pub fn base(&self) -> VisualLanguage {
+        self.base
+    }
+}
+
+impl std::fmt::Debug for CustomLanguage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CustomLanguage")
+            .field("name", &self.name)
+            .field("base", &self.base)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Holds the system preference observation, and the hook that forgets a
+/// closed window's diagnostics, for the app's lifetime.
+#[allow(dead_code)]
+struct SystemPreferences(
+    Option<prism_platform::SystemObserver>,
+    gpui_kit::Subscription,
+);
+
+impl gpui_kit::Global for SystemPreferences {}
 
 /// The global PRISM state. Read it with [`ActivePrism::prism`].
 #[derive(Clone, Debug)]
 pub struct Prism {
     settings: PrismSettings,
+    custom: Option<CustomLanguage>,
     system_appearance: Appearance,
     detected: Capabilities,
     caps: Capabilities,
     tokens: Tokens,
     motion: MotionScheme,
+    /// The token font families as shared strings, so every `Text` clones a
+    /// reference instead of allocating its family name each frame.
+    ui_font: SharedString,
+    mono_font: SharedString,
 }
 
 impl Global for Prism {}
@@ -122,10 +205,14 @@ fn appearance_of(appearance: WindowAppearance) -> Appearance {
 
 impl Prism {
     fn compute(
-        settings: PrismSettings,
+        mut settings: PrismSettings,
+        custom: Option<CustomLanguage>,
         system_appearance: Appearance,
         detected: Capabilities,
     ) -> Self {
+        if let Some(custom) = &custom {
+            settings.language = custom.base;
+        }
         let sys = detected.accessibility;
         let a11y = AccessibilityPreferences {
             reduce_transparency: settings
@@ -152,12 +239,19 @@ impl Prism {
             },
             text_size: settings.text_size.clamp(9.0, 26.0),
         };
+        let mut tokens = Tokens::resolve(&config);
+        if let Some(custom) = &custom {
+            (custom.tweak)(&config, &mut tokens);
+        }
         Self {
             settings,
+            custom,
             system_appearance,
             detected,
             caps,
-            tokens: Tokens::resolve(&config),
+            ui_font: tokens.typography.families.ui.clone().into(),
+            mono_font: tokens.typography.families.mono.clone().into(),
+            tokens,
             motion: MotionScheme::new(settings.language, a11y.reduce_motion),
         }
     }
@@ -166,6 +260,7 @@ impl Prism {
     pub fn init(settings: PrismSettings, cx: &mut App) {
         let prism = Self::compute(
             settings,
+            None,
             appearance_of(cx.window_appearance()),
             Capabilities::detect(),
         );
@@ -184,12 +279,38 @@ impl Prism {
         let current = cx.prism();
         let next = Self::compute(
             settings,
+            current.custom.clone(),
             current.system_appearance,
             current.detected.clone(),
         );
         cx.set_global(next);
         Self::sync_kit_theme(cx);
         cx.refresh_windows();
+    }
+
+    /// Installs (or, with `None`, removes) an application-defined visual
+    /// language. Its base language replaces `settings.language`; selecting
+    /// a built-in language afterwards requires removing it first.
+    pub fn set_custom_language(cx: &mut App, custom: Option<CustomLanguage>) {
+        let current = cx.prism();
+        let mut settings = current.settings;
+        if let Some(c) = &custom {
+            settings.language = c.base;
+        }
+        let next = Self::compute(
+            settings,
+            custom,
+            current.system_appearance,
+            current.detected.clone(),
+        );
+        cx.set_global(next);
+        Self::sync_kit_theme(cx);
+        cx.refresh_windows();
+    }
+
+    /// The installed application-defined language, if any.
+    pub fn custom_language(&self) -> Option<&CustomLanguage> {
+        self.custom.as_ref()
     }
 
     /// Re-reads system appearance and accessibility preferences. Call from
@@ -202,7 +323,62 @@ impl Prism {
         if current.system_appearance == appearance && current.detected == detected {
             return;
         }
-        let next = Self::compute(current.settings, appearance, detected);
+        let next = Self::compute(
+            current.settings,
+            current.custom.clone(),
+            appearance,
+            detected,
+        );
+        cx.set_global(next);
+        Self::sync_kit_theme(cx);
+        cx.refresh_windows();
+    }
+
+    /// Follows system accessibility preferences (Reduce Transparency,
+    /// Reduce Motion, Increase Contrast) and the accent color while the app
+    /// is running, including while it is in the background (System Settings
+    /// is frontmost when the user changes them).
+    ///
+    /// Event-driven: on macOS PRISM observes AppKit's
+    /// `NSWorkspaceAccessibilityDisplayOptionsDidChange` and
+    /// `NSSystemColorsDidChange` notifications and re-resolves tokens only
+    /// when a value changed, so an idle app does no periodic work (0.2
+    /// polled every 500 ms). Window activation and appearance observers
+    /// installed by `prism_ui::open_window` remain as a safety net. Other
+    /// platforms detect no live preference, so nothing is observed there.
+    /// `prism_ui::init` installs it; calling it again is a no-op.
+    pub fn observe_system_preferences(cx: &mut App) {
+        if cx.has_global::<SystemPreferences>() {
+            return;
+        }
+        let app = cx.to_async();
+        let observer = prism_platform::observe_system_changes(move || {
+            let task_app = app.clone();
+            app.foreground_executor()
+                .spawn(async move { task_app.update(Self::resync_preferences) })
+                .detach();
+        });
+        let closed = cx.on_window_closed(|_, id| crate::diagnostics::forget_window(id));
+        cx.set_global(SystemPreferences(observer, closed));
+    }
+
+    /// Re-reads accessibility and accent preferences; re-resolves tokens and
+    /// redraws only if one changed.
+    pub fn resync_preferences(cx: &mut App) {
+        let detected = Capabilities::detect();
+        let current = cx.prism();
+        if current.detected.accessibility == detected.accessibility
+            && current.detected.accent_color == detected.accent_color
+        {
+            return;
+        }
+        let appearance = appearance_of(cx.window_appearance());
+        let next = Self::compute(
+            current.settings,
+            current.custom.clone(),
+            appearance,
+            detected,
+        );
         cx.set_global(next);
         Self::sync_kit_theme(cx);
         cx.refresh_windows();
@@ -259,6 +435,7 @@ impl Prism {
             role,
             placement,
             MaterialContext {
+                policy: self.settings.performance_policy,
                 language: self.language(),
                 colors: &self.tokens.colors,
                 caps: &self.caps,
@@ -285,11 +462,11 @@ impl Prism {
     }
 
     pub fn ui_font(&self) -> SharedString {
-        self.tokens.typography.families.ui.clone().into()
+        self.ui_font.clone()
     }
 
     pub fn mono_font(&self) -> SharedString {
-        self.tokens.typography.families.mono.clone().into()
+        self.mono_font.clone()
     }
 
     pub fn radius(&self, r: f32) -> Pixels {

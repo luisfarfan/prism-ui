@@ -2708,6 +2708,7 @@ dependencies = [
  "gpui-component",
  "gpui-fast",
  "gpui-fast-platform",
+ "gpui-fast-web",
  "gpui-kit-assets",
  "gpui-pre",
  "gpui-pre-macros",
@@ -2722,6 +2723,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "74055c3cbad7e5a496ba680d688854d63684bda070af782ebeeba655b3259eb1"
 dependencies = [
  "anyhow",
+ "gpui-fast",
  "gpui-pre",
  "gpui-pre-reqwest",
  "log",
@@ -2729,6 +2731,12 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
+
+[[package]]
+name = "gpui-kit-material-color"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94c4246166376753d28ba209629c4176839820bb8ca4c946dd9c0c2eee565cfc"
 
 [[package]]
 name = "gpui-pre"
@@ -5566,11 +5574,12 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prism-components"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
  "image",
+ "log",
  "prism-materials",
  "prism-motion",
  "prism-platform",
@@ -5579,7 +5588,7 @@ dependencies = [
 
 [[package]]
 name = "prism-gallery"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -5587,8 +5596,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "prism-lab"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "gpui-kit",
+ "objc2-foundation 0.3.2",
+ "prism-ui",
+ "serde_json",
+]
+
+[[package]]
 name = "prism-materials"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "prism-platform",
  "prism-tokens",
@@ -5596,17 +5616,20 @@ dependencies = [
 
 [[package]]
 name = "prism-motion"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "prism-tokens",
 ]
 
 [[package]]
 name = "prism-platform"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
+ "block2 0.6.2",
  "gpui-kit",
+ "libc",
+ "log",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -5615,11 +5638,14 @@ dependencies = [
 
 [[package]]
 name = "prism-tokens"
-version = "0.1.0"
+version = "0.3.0"
+dependencies = [
+ "gpui-kit-material-color",
+]
 
 [[package]]
 name = "prism-ui"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "criterion",

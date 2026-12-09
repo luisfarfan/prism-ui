@@ -86,7 +86,6 @@ impl Status {
 }
 
 /// A small status label.
-#[derive(IntoElement)]
 pub struct Badge {
     label: SharedString,
     status: Status,
@@ -154,7 +153,6 @@ impl RenderOnce for Badge {
 }
 
 /// A compact, optionally selectable or removable token (filters, tags).
-#[derive(IntoElement)]
 pub struct Chip {
     id: ElementId,
     label: SharedString,
@@ -257,7 +255,6 @@ impl RenderOnce for Chip {
 }
 
 /// A circular avatar with initials fallback and presence dot.
-#[derive(IntoElement)]
 pub struct Avatar {
     name: SharedString,
     size: f32,
@@ -346,7 +343,6 @@ impl RenderOnce for Avatar {
 
 /// A content card. In Liquid Glass it is a raised rounded surface; in
 /// Professional and Minimal an outlined panel; in Material a tonal container.
-#[derive(IntoElement)]
 pub struct Card {
     surface: Surface,
     title: Option<SharedString>,
@@ -446,7 +442,6 @@ impl RenderOnce for Card {
 }
 
 /// A thin divider.
-#[derive(IntoElement)]
 pub struct Separator {
     vertical: bool,
     inset: f32,
@@ -483,7 +478,6 @@ impl RenderOnce for Separator {
 }
 
 /// A keyboard shortcut hint, e.g. `Kbd::new("⌘K")`.
-#[derive(IntoElement)]
 pub struct Kbd(SharedString);
 
 impl Kbd {
@@ -515,7 +509,6 @@ impl RenderOnce for Kbd {
 }
 
 /// Determinate or indeterminate linear progress.
-#[derive(IntoElement)]
 pub struct ProgressBar {
     id: ElementId,
     value: Option<f32>,
@@ -646,7 +639,6 @@ impl RenderOnce for ProgressBar {
 }
 
 /// A shimmering placeholder for loading content.
-#[derive(IntoElement)]
 pub struct Skeleton {
     width: Option<f32>,
     height: f32,
@@ -770,6 +762,8 @@ impl RenderOnce for Banner {
                     .flex()
                     .flex_col()
                     .flex_1()
+                    // Let long titles wrap instead of widening the banner.
+                    .min_w_0()
                     .gap(px(2.0))
                     .child(
                         div()
@@ -791,7 +785,6 @@ impl RenderOnce for Banner {
 }
 
 /// A centered placeholder for empty or error states.
-#[derive(IntoElement)]
 pub struct EmptyState {
     icon: IconName,
     title: SharedString,
@@ -854,7 +847,6 @@ impl RenderOnce for EmptyState {
 }
 
 /// A metric tile for dashboards.
-#[derive(IntoElement)]
 pub struct Stat {
     card: Card,
     label: SharedString,
@@ -960,3 +952,16 @@ impl RenderOnce for Stat {
             )
     }
 }
+
+crate::lite::lite_element!(
+    Badge,
+    Chip,
+    Avatar,
+    Card,
+    Separator,
+    Kbd,
+    ProgressBar,
+    Skeleton,
+    EmptyState,
+    Stat,
+);

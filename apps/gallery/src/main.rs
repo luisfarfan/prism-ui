@@ -3,6 +3,11 @@
 //! ```text
 //! prism-gallery [--page <slug>] [--language liquid-glass|material-expressive|professional|minimal]
 //!               [--mode system|light|dark] [--backdrop] [--bench]
+//!               [--custom-language acme] [--demo-overlay popover|menu|palette|hud|tooltip]
+//! ```
+//!
+//! The last two exist to capture evidence without input automation.
+//! ```text
 //! ```
 
 mod app;
@@ -29,6 +34,7 @@ struct Args {
     mode: ColorMode,
     backdrop: bool,
     bench: bool,
+    acme: bool,
 }
 
 fn parse_args() -> Args {
@@ -38,6 +44,7 @@ fn parse_args() -> Args {
         mode: ColorMode::System,
         backdrop: false,
         bench: false,
+        acme: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -57,9 +64,15 @@ fn parse_args() -> Args {
             }
             "--backdrop" => args.backdrop = true,
             "--bench" => args.bench = true,
+            "--custom-language" => args.acme = it.next().as_deref() == Some("acme"),
+            "--demo-overlay" => {
+                if let Some(kind) = it.next() {
+                    let _ = app::DEMO_OVERLAY.set(kind);
+                }
+            }
             "--help" | "-h" => {
                 println!(
-                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--backdrop] [--bench]"
+                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>]"
                 );
                 println!(
                     "pages: {}",
@@ -83,9 +96,14 @@ fn main() {
     if let Some(l) = args.language {
         settings = settings.language(l);
     }
-    let (page, bench, with_backdrop) = (args.page, args.bench, args.backdrop);
+    let (page, bench, with_backdrop, acme) = (args.page, args.bench, args.backdrop, args.acme);
+    // The Diagnostics page lists every surface, GPUI fills included.
+    prism_ui::diagnostics::set_detailed(true);
     prism_ui::run(settings, move |cx| {
         app::bind_keys(cx);
+        if acme {
+            Prism::set_custom_language(cx, Some(pages::acme()));
+        }
         if with_backdrop {
             backdrop::open(cx);
         }

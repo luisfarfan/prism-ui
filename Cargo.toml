@@ -8,30 +8,34 @@ members = [
     "crates/prism-components",
     "crates/prism-ui",
     "apps/gallery",
+    "apps/lab",
 ]
 default-members = ["apps/gallery"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/luisfarfan/prism-ui"
-homepage = "https://github.com/luisfarfan/prism-ui"
 authors = ["PRISM UI contributors"]
 keywords = ["gpui", "design-system", "ui", "desktop", "liquid-glass"]
 categories = ["gui"]
 
 [workspace.dependencies]
-prism-tokens = { path = "crates/prism-tokens", version = "0.1.0" }
-prism-motion = { path = "crates/prism-motion", version = "0.1.0" }
-prism-materials = { path = "crates/prism-materials", version = "0.1.0" }
-prism-platform = { path = "crates/prism-platform", version = "0.1.0" }
-prism-components = { path = "crates/prism-components", version = "0.1.0" }
-prism-ui = { path = "crates/prism-ui", version = "0.1.0" }
+prism-tokens = { path = "crates/prism-tokens", version = "0.3.0", default-features = false }
+prism-motion = { path = "crates/prism-motion", version = "0.3.0", default-features = false }
+prism-materials = { path = "crates/prism-materials", version = "0.3.0", default-features = false }
+prism-platform = { path = "crates/prism-platform", version = "0.3.0", default-features = false }
+prism-components = { path = "crates/prism-components", version = "0.3.0", default-features = false }
+prism-ui = { path = "crates/prism-ui", version = "0.3.0", default-features = false }
 
-gpui-kit = { version = "=0.13.0" }
+# Backend (gpui-pre or gpui-fast) is chosen by each crate's mutually
+# exclusive `gpui-pre` / `gpui-fast` features; never enable a backend here.
+gpui-kit = { version = "=0.13.0", default-features = false }
 anyhow = "1"
+log = "0.4"
+libc = "0.2"
 raw-window-handle = "0.6"
 objc2 = "0.6"
 objc2-foundation = "0.3"

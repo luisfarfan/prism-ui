@@ -1,3 +1,75 @@
+# Quality report — PRISM UI 0.3.0
+
+Release gates, run on 2026-12-09 on the certification machine (Apple
+Silicon, macOS 27.2.1, Rust 1.100.1, gpui-kit 0.13.0, gpui-pre 0.3.16 and
+gpui-fast 0.1.22) after the last two fixes (strict perf gate coverage,
+accounting of failed composition releases). Earlier evidence is not
+repeated: the 565-run lab is in [benchmarks-0.3.md](benchmarks-0.3.md).
+
+| Gate | gpui-pre | gpui-fast |
+|---|---|---|
+| `cargo fmt --all -- --check` | pass | — |
+| `cargo clippy --workspace --all-targets -D warnings` | pass | pass |
+| `cargo test --workspace` | pass | pass (`prism-platform`: 14 tests, incl. the 9 release-ledger tests) |
+| `python3 -m unittest discover -s scripts` | 17 tests (perf gate strictness) | — |
+| `native_lifecycle` (real window) | — | pass: 600 frames, RSS +1.8 MB |
+| `native_stress` (real windows) | — | pass twice: everything released in 3.5 and 31.6 ms, IOSurfaces back below warm-up |
+| `perf_gate.py --strict --min-runs 3`, frozen reference against itself (complete coverage; a fresh lab run was not repeated, the 0.3 evidence is reused) | PASS | PASS |
+| `cargo publish --workspace --dry-run` (6 crates, dependency order) | pass | — |
+| CI (`ci.yml`) | see the PR; required jobs listed in the release notes | |
+
+The two fixes of this release are covered by tests:
+
+- `scripts/test_perf_gate.py`: a strict run fails on a missing scenario,
+  backend, idle or release measurement, metric, kit stack, reference metric
+  or run that evaluated nothing; a complete run passes; without `--strict`
+  the same gaps are reported as `not measured`.
+- `crates/prism-platform/src/release_ledger.rs`: a surface whose removal
+  fails stays counted until it is released, retries back off and are
+  bounded, an exhausted surface is released by the next flush, a fresh
+  surface is never starved, and failure counts saturate. The ledger is
+  plain data, so these run on every platform. A real window cannot be made
+  to refuse a removal, so the path that connects the ledger to AppKit
+  surfaces is covered by `native_lifecycle` and `native_stress`
+  (the no-failure path) and by review.
+
+---
+
+# Quality report — PRISM UI 0.2.0
+
+Recorded 2026-12-09 on the same machine (Apple Silicon, macOS 27.2.1, Rust
+1.100.1, gpui-kit 0.13.0) on both backends: gpui-pre 0.3.16 (default) and
+gpui-fast 0.1.22 (`CARGO_TARGET_DIR=target/fast`).
+
+| Gate | gpui-pre | gpui-fast |
+|---|---|---|
+| `cargo fmt --all --check` | pass | — |
+| `cargo clippy --workspace --all-targets -D warnings` | pass, 0 warnings | pass, 0 warnings |
+| `cargo test --workspace` | pass, every suite (prism-tokens 19 tests) | pass, same counts |
+| `native_lifecycle` | pass: 600 frames, 1250 native renders, RSS +0.4 MB | pass, RSS +0.5 MB |
+| `cargo deny check` | advisories, bans, licenses, sources ok | — |
+| `cargo package` dry-run | prism-tokens, prism-platform package; crates depending on unpublished siblings package once those are on crates.io (see [publishing.md](publishing.md)) | — |
+| Comparative lab | 232 runs, see [benchmarks-0.2.md](benchmarks-0.2.md) | same |
+
+Visual and interactive evidence from real capture and live input (Computer
+Use, macOS accessibility API), all under `evidence/0.2/`:
+- Token Playground with SF Symbols, the Acme custom language, and dark mode
+  (`gallery-playground-*.png`); HCT before and after; glass composition on
+  gpui-fast.
+- All five overlay roles (`overlay-*-pre.png`). Popover text input, Escape,
+  click-outside dismissal, menu choice and focus return were driven live.
+  A menu on the secondary display (`overlay-menu-secondary-display-pre.png`).
+- Wheel scrolling over native glass on both backends
+  (`scroll-over-native-*`). Live Reduce Transparency toggle
+  (`live-reduce-transparency-on-fast.jpg`; setting restored afterwards).
+- Accessibility tree via the macOS AX API. That check found unlabelled
+  overlay menu and palette rows, now fixed. No spoken VoiceOver pass.
+- Defects found and fixed during capture: SF Symbols painting late, the
+  status banner clipping instead of wrapping, extra space in the menu, and
+  stale "Liquid Glass" copy.
+
+---
+
 # Quality report — PRISM UI 0.1.0
 
 Recorded 2026-12-08 on one machine: MacBook (Apple Silicon, aarch64), macOS

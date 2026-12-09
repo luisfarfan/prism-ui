@@ -6,7 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
@@ -16,22 +15,23 @@ readme = "README.md"
 workspace = true
 
 [features]
-default = []
+default = ["gpui-pre"]
+gpui-pre = ["gpui-kit/gpui-pre", "prism-platform/gpui-pre", "prism-materials/gpui-pre"]
+gpui-fast = ["gpui-kit/gpui-fast", "prism-platform/gpui-fast", "prism-materials/gpui-fast"]
 test-support = ["gpui-kit/test-support"]
 
 [dependencies]
-gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+gpui-kit = { workspace = true, features = ["component", "assets", "x11"] }
 prism-tokens.workspace = true
 prism-motion.workspace = true
 prism-materials.workspace = true
 prism-platform.workspace = true
 anyhow.workspace = true
+log.workspace = true
 
 [dev-dependencies]
-prism-materials.workspace = true
-prism-tokens.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
-gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11", "test-support"] }
+gpui-kit = { workspace = true, features = ["component", "assets", "x11", "test-support"] }
 
 [[test]]
 name = "rendering"
@@ -40,5 +40,11 @@ harness = false
 [[test]]
 name = "native_lifecycle"
 # Opens a real window; run explicitly with --test native_lifecycle.
+harness = false
+test = false
+
+[[test]]
+name = "native_stress"
+# Opens real windows; run explicitly with --test native_stress.
 harness = false
 test = false

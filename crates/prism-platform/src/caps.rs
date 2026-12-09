@@ -99,6 +99,34 @@ pub struct WindowBackdropSupport {
     pub transparent: bool,
 }
 
+/// The GPUI backend PRISM is compiled against (Cargo features `gpui-pre`
+/// and `gpui-fast`, mutually exclusive).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Backend {
+    /// Upstream Zed GPUI as published by GPUI Kit (`gpui-pre`).
+    GpuiPre,
+    /// Longbridge's performance fork (`gpui-fast`).
+    GpuiFast,
+}
+
+impl Backend {
+    /// The backend selected at compile time.
+    pub const fn current() -> Self {
+        if cfg!(feature = "gpui-fast") {
+            Backend::GpuiFast
+        } else {
+            Backend::GpuiPre
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Backend::GpuiPre => "gpui-pre",
+            Backend::GpuiFast => "gpui-fast",
+        }
+    }
+}
+
 /// Everything PRISM needs to know about the host to pick material
 /// implementations. Cheap to clone; detect once at startup and refresh when
 /// the system notifies an accessibility or appearance change.
@@ -116,6 +144,16 @@ pub struct Capabilities {
     /// GPUI can composite a platform view beneath its content
     /// (`gpui::NativeView`), which in-window native materials require.
     pub native_view_hosting: bool,
+    /// Floating surfaces can be hosted in their own borderless child window
+    /// (`WindowKind::PopUp` + `NativeView`), so a native material there
+    /// samples the *app's* pixels beneath it. macOS only.
+    pub overlay_windows: bool,
+    /// The GPUI backend exposes window composition (gpui-fast), so a native
+    /// material can sit *between* GPUI layers of the same window and refract
+    /// in-window content. macOS + `gpui-fast` only.
+    pub window_composition: bool,
+    /// The GPUI backend PRISM was compiled against.
+    pub backend: Backend,
     /// SF Symbols can be rendered by the system.
     pub sf_symbols: bool,
     pub window_backdrop: WindowBackdropSupport,
@@ -166,6 +204,9 @@ impl Capabilities {
             liquid_glass: false,
             vibrancy: false,
             native_view_hosting: false,
+            overlay_windows: false,
+            window_composition: false,
+            backend: Backend::current(),
             sf_symbols: false,
             window_backdrop: WindowBackdropSupport::default(),
             linux_session: None,
@@ -198,6 +239,15 @@ impl Capabilities {
             (
                 "Native view hosting (gpui::NativeView)",
                 yes(self.native_view_hosting),
+            ),
+            ("GPUI backend", self.backend.name().to_string()),
+            (
+                "Overlay windows (glass over app content)",
+                yes(self.overlay_windows),
+            ),
+            (
+                "Window composition (in-window glass)",
+                yes(self.window_composition),
             ),
             ("SF Symbols", yes(self.sf_symbols)),
             ("Window blur", yes(self.window_backdrop.blurred)),

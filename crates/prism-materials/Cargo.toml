@@ -6,7 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
@@ -14,6 +13,11 @@ readme = "README.md"
 
 [lints]
 workspace = true
+
+[features]
+default = ["gpui-pre"]
+gpui-pre = ["prism-platform/gpui-pre"]
+gpui-fast = ["prism-platform/gpui-fast"]
 
 [dependencies]
 prism-tokens.workspace = true

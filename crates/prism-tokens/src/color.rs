@@ -108,6 +108,12 @@ impl Rgba {
         Oklab::from_rgba(self).to_oklch(self.a)
     }
 
+    /// `0xRRGGBB`, ignoring alpha.
+    pub fn to_srgb_u32(self) -> u32 {
+        let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+        (c(self.r) << 16) | (c(self.g) << 8) | c(self.b)
+    }
+
     /// `#RRGGBB` (alpha omitted when opaque).
     pub fn to_hex(self) -> String {
         let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;

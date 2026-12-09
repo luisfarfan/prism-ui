@@ -4,65 +4,193 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Keep in sync with rust-toolchain.toml.
+  RUST_TOOLCHAIN: "1.100.1"
+
+# Third-party actions are pinned to full commit SHAs (tag in the comment).
+# dtolnay/rust-toolchain has no per-patch tags (there is no `1.100.1` ref);
+# the toolchain is passed explicitly through `toolchain:` instead.
 
 jobs:
   lint:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Release tooling tests (perf gate)
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Clippy (gpui-pre, default)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Clippy (gpui-fast)
+        run: cargo clippy --workspace --all-targets --no-default-features --features "$FAST" -- -D warnings
+        env:
+          FAST: prism-gallery/gpui-fast,prism-lab/gpui-fast,prism-ui/gpui-fast,prism-components/gpui-fast,prism-materials/gpui-fast,prism-platform/gpui-fast
 
   test:
     strategy:
       fail-fast: false
       matrix:
+        # Windows and Linux build and run the headless tests; they are not
+        # visually certified (docs/platform-matrix.md).
         os: [macos-15, windows-latest, ubuntu-24.04]
+        backend: [gpui-pre, gpui-fast]
     runs-on: ${{ matrix.os }}
+    env:
+      FAST: prism-gallery/gpui-fast,prism-lab/gpui-fast,prism-ui/gpui-fast,prism-components/gpui-fast,prism-materials/gpui-fast,prism-platform/gpui-fast
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.1
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.backend }}
       - name: Linux system libraries for GPUI
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libx11-xcb-dev libxcb1-dev libvulkan-dev libfontconfig-dev libfreetype-dev \
-            libssl-dev pkg-config clang
+            libssl-dev pkg-config clang mesa-vulkan-drivers xvfb
+      - name: Select backend
+        shell: bash
+        run: |
+          # Workspace-wide commands name every crate's feature; single
+          # package (-p) commands can only name that package's own features.
+          if [ "${{ matrix.backend }}" = "gpui-fast" ]; then
+            echo "BACKEND_ARGS=--no-default-features --features $FAST" >> "$GITHUB_ENV"
+            echo "PKG_BACKEND_ARGS=--no-default-features --features gpui-fast" >> "$GITHUB_ENV"
+          else
+            echo "BACKEND_ARGS=" >> "$GITHUB_ENV"
+            echo "PKG_BACKEND_ARGS=" >> "$GITHUB_ENV"
+          fi
       - name: Build
-        run: cargo build --workspace --all-targets
+        shell: bash
+        run: cargo build --workspace --all-targets $BACKEND_ARGS
       - name: Test
+        shell: bash
         # tests/rendering.rs compares goldens only on macOS (Metal renderer).
-        run: cargo test --workspace
-      - name: Upload visual diffs
-        if: failure()
-        uses: actions/upload-artifact@v4
+        run: cargo test --workspace $BACKEND_ARGS
+      - name: Doc tests and examples compile
+        shell: bash
+        run: cargo test --workspace --doc $BACKEND_ARGS
+      - name: Native lifecycle (real window)
+        if: runner.os == 'macOS'
+        shell: bash
+        # Hosted runners have a WindowServer session; native glass needs
+        # macOS 26+, so on macos-15 this certifies the vibrancy path.
+        run: cargo test -p prism-components --test native_lifecycle $PKG_BACKEND_ARGS
+      - name: Lab smoke run (real window, every scenario, both stacks)
+        if: runner.os == 'macOS'
+        shell: bash
+        timeout-minutes: 15
+        # Proves the lab runs on CI; hosted runners are too noisy for the
+        # numbers to mean anything. Reference numbers: docs/benchmarks-0.2.md.
+        run: |
+          cargo build --release -p prism-lab $PKG_BACKEND_ARGS
+          BIN=target/release/prism-lab
+          SCENARIOS=$($BIN --list | awk '{print $1}')
+          for stack in kit prism; do
+            for s in $SCENARIOS; do
+              # A run with no frames presented must fail fast, not hang.
+              perl -e 'alarm shift; exec @ARGV' 60 \
+                $BIN --scenario "$s" --stack "$stack" --smoke --out target/lab-smoke.json
+            done
+          done
+          test "$(wc -l < target/lab-smoke.json)" -eq $((2 * $(echo "$SCENARIOS" | wc -w)))
+      - name: Native stress (two windows, thousands of frames)
+        if: runner.os == 'macOS'
+        shell: bash
+        timeout-minutes: 10
+        run: cargo test -p prism-components --test native_stress $PKG_BACKEND_ARGS
+      - name: Upload visual diffs and lab output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: visual-diffs-${{ matrix.os }}
-          path: target/prism-visual/
+          name: evidence-${{ matrix.os }}-${{ matrix.backend }}
+          path: |
+            target/prism-visual/
+            target/lab-smoke.json
+          if-no-files-found: ignore
+
+  perf:
+    # Informational: hosted runners are shared and noisy, so a regression
+    # here is reported, never blocking. Run `scripts/perf_gate.py --strict`
+    # on a quiet Mac before a release (docs/benchmarks-0.3.md).
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: perf
+      - name: Lab (short, both backends, Kit vs PRISM)
+        run: |
+          python3 scripts/lab.py --runs 1 --frames 300 --stacks kit,kit-eq,prism \
+            --scenarios idle,scroll,glass,glass-churn,app --out target/perf-gate
+      - name: Regression gate (ratios against docs/evidence/0.3/lab)
+        run: python3 scripts/perf_gate.py target/perf-gate/raw.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-gate
+          path: target/perf-gate/
+          if-no-files-found: ignore
 
   audit:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check licenses bans sources advisories
+
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Package and verify every publishable crate (dry run)
+        # cargo orders the workspace by dependency and builds each crate
+        # against its unpublished siblings. See docs/publishing.md.
+        run: cargo publish --workspace --dry-run --allow-dirty
+      - name: List contents of every publishable crate
+        run: |
+          for c in prism-tokens prism-motion prism-platform prism-materials prism-components prism-ui; do
+            cargo package -p "$c" --list --allow-dirty > /dev/null
+          done
 
   semver:
     if: github.event_name == 'pull_request'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: obi1kenobi/cargo-semver-checks-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The baseline commit must be in the clone; a PR checkout is shallow.
+          fetch-depth: 0
+      - uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
         with:
           package: prism-tokens,prism-motion
+          # No crates.io baseline exists before the first release: compare
+          # with the PR's base commit.
+          baseline-rev: ${{ github.event.pull_request.base.sha }}

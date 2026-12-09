@@ -26,8 +26,17 @@ let anim = prism.transition(MotionRole::Enter); // respects reduced motion
 Use `Text::new(..).role(TextRole::Headline).tone(Tone::Secondary)` rather than
 raw font sizes.
 
-## Adding a visual language
-Languages are an enum on purpose (ADR 0006): adding one touches token
+## Your own visual language (no PRISM changes)
+`CustomLanguage::new(name, base, tweak)` starts from a built-in language
+(which keeps deciding component composition, materials and motion) and lets
+`tweak(&ThemeConfig, &mut Tokens)` edit every resolved token for each
+appearance, contrast level and density. Install it with
+`Prism::set_custom_language(cx, Some(lang))`; `None` removes it. PRISM still
+syncs GPUI Kit's theme from the tweaked tokens. Keep text/background pairs
+at WCAG AA or better; `Rgba::contrast(other)` gives the ratio of a pair.
+
+## Adding a built-in visual language
+Built-in languages are an enum on purpose (ADR 0006): adding one touches token
 generation (`prism-tokens`), default materials (`prism-materials`), the motion
 scheme (`prism-motion`) and per-language branches in components. Add a golden
 to `tests/rendering.rs` and the Gallery selector.

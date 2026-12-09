@@ -67,6 +67,9 @@ pub(crate) fn detect() -> Capabilities {
         vibrancy: on_main,
         // gpui-pre 0.3.16 composites NSViews beneath content on macOS.
         native_view_hosting: on_main,
+        overlay_windows: on_main,
+        window_composition: on_main && cfg!(feature = "gpui-fast"),
+        backend: crate::Backend::current(),
         sf_symbols: true,
         window_backdrop: WindowBackdropSupport {
             blurred: true,
@@ -144,23 +147,13 @@ impl BackdropView {
         if self.appearance.get() == Some(dark) {
             return;
         }
-        use objc2_app_kit::{
-            NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-        };
-        let appearance = dark.and_then(|dark| {
-            // SAFETY: reading AppKit's immutable, always-initialized
-            // appearance-name constants.
-            let name = unsafe {
-                if dark {
-                    NSAppearanceNameDarkAqua
-                } else {
-                    NSAppearanceNameAqua
-                }
-            };
-            NSAppearance::appearanceNamed(name)
-        });
-        self.view.setAppearance(appearance.as_deref());
+        apply_appearance(&self.view, dark);
         self.appearance.set(Some(dark));
+    }
+
+    #[cfg_attr(not(feature = "gpui-fast"), allow(dead_code))]
+    pub(crate) fn view(&self) -> &NSView {
+        &self.view
     }
 
     pub(crate) fn ns_view_ptr(&self) -> NonNull<c_void> {
@@ -254,4 +247,66 @@ fn vibrancy_material(material: VibrancyMaterial) -> NSVisualEffectMaterial {
         VibrancyMaterial::HudWindow => NSVisualEffectMaterial::HUDWindow,
         VibrancyMaterial::UnderWindowBackground => NSVisualEffectMaterial::UnderWindowBackground,
     }
+}
+
+/// The `NSWindow` behind a GPUI window, through its raw window handle.
+fn ns_window(window: &gpui_kit::Window) -> anyhow::Result<Retained<objc2_app_kit::NSWindow>> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = HasWindowHandle::window_handle(window)
+        .map_err(|e| anyhow::anyhow!("window has no native handle: {e}"))?;
+    let RawWindowHandle::AppKit(appkit) = handle.as_raw() else {
+        bail!("not an AppKit window");
+    };
+    // SAFETY: an AppKit raw window handle holds the window's live content
+    // NSView, valid while the GPUI window exists (it does for this call).
+    let view: &NSView = unsafe { appkit.ns_view.cast::<NSView>().as_ref() };
+    view.window()
+        .context("the window's view is not in a window")
+}
+
+pub(crate) fn attach_child_window(
+    parent: &gpui_kit::Window,
+    child: &gpui_kit::Window,
+) -> anyhow::Result<()> {
+    MainThreadMarker::new().context("child windows need the main thread")?;
+    let parent = ns_window(parent)?;
+    let child = ns_window(child)?;
+    // SAFETY: both are live NSWindows on the main thread; this is public
+    // AppKit API that retains nothing beyond the parent/child relationship.
+    unsafe { parent.addChildWindow_ordered(&child, objc2_app_kit::NSWindowOrderingMode::Above) };
+    Ok(())
+}
+
+/// The maximum refresh rate of the screen `window` is on
+/// (`-[NSScreen maximumFramesPerSecond]`).
+pub(crate) fn display_refresh_hz(window: &gpui_kit::Window) -> Option<u32> {
+    MainThreadMarker::new()?;
+    let screen = ns_window(window).ok()?.screen()?;
+    u32::try_from(screen.maximumFramesPerSecond()).ok()
+}
+
+pub(crate) fn detach_child_window(parent: &gpui_kit::Window, child: &gpui_kit::Window) {
+    if let (Ok(parent), Ok(child)) = (ns_window(parent), ns_window(child)) {
+        parent.removeChildWindow(&child);
+    }
+}
+
+/// Forces a view's light/dark appearance (`None` inherits from the window).
+pub(crate) fn apply_appearance(view: &NSView, dark: Option<bool>) {
+    use objc2_app_kit::{
+        NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    };
+    let appearance = dark.and_then(|dark| {
+        // SAFETY: reading AppKit's immutable, always-initialized
+        // appearance-name constants.
+        let name = unsafe {
+            if dark {
+                NSAppearanceNameDarkAqua
+            } else {
+                NSAppearanceNameAqua
+            }
+        };
+        NSAppearance::appearanceNamed(name)
+    });
+    view.setAppearance(appearance.as_deref());
 }

@@ -6,9 +6,10 @@ it; PRISM never depends on, or knows about, an application.
 ## 1. Dependencies
 ```toml
 [dependencies]
-prism-ui = "0.1"
+prism-ui = "0.3"   # gpui-pre; for gpui-fast: default-features = false, features = ["gpui-fast"]
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }
 ```
+Existing GPUI Kit app? See [adopting-in-kit-apps.md](adopting-in-kit-apps.md).
 `gpui-kit` must be a direct dependency of every crate that uses GPUI derive
 macros (`IntoElement`, `Render`, `actions!`): the macros find it by name.
 Use the GPUI types re-exported by `prism_ui::gpui` / `prism_ui::prelude` so the

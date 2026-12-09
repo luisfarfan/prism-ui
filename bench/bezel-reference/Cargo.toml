@@ -1,0 +1,39 @@
+# Bezel GPUI reference benchmark for the PRISM performance lab.
+#
+# Experimental reference ONLY. This is a standalone project, deliberately
+# outside the root workspace (see the empty [workspace] table below). No PRISM
+# crate may ever depend on Bezel; see README.md.
+[package]
+name = "lab-bezel"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Bezel GPUI reference variant for prism-lab (reference only, never a PRISM dependency)"
+
+[workspace]
+
+[[bin]]
+name = "lab-bezel"
+path = "src/main.rs"
+
+[dependencies]
+# Pinned exactly so the reference is reproducible.
+bezel-gpui = "=0.3.34"
+# `font-kit` selects the CoreText text system on macOS; without it Bezel
+# falls back to a no-op text system and renders no text at all.
+# `runtime_shaders` compiles the Metal shaders at run time, so the Metal
+# toolchain (xcrun metal) is not needed to build.
+bezel-gpui-platform = { version = "=0.3.34", features = ["font-kit", "runtime_shaders"] }
+serde_json = "1"
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSScreen", "NSWindow", "NSView", "NSResponder"] }
+raw-window-handle = "0.6"
+
+# Identical to the root workspace's release profile.
+[profile.release]
+lto = "thin"
+codegen-units = 4

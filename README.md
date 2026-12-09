@@ -8,10 +8,10 @@ Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridg
 
 [![CI](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml)
 ![Rust](https://img.shields.io/badge/rust-1.100%2B-orange?logo=rust)
-![Status](https://img.shields.io/badge/status-0.1.0%20pre--release-blueviolet)
+![Status](https://img.shields.io/badge/release-0.3.0-blueviolet)
 ![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
 ![macOS](https://img.shields.io/badge/macOS-verified-success?logo=apple)
-![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-not%20yet%20run-lightgrey)
+![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-CI%20only-lightgrey)
 
 <img src="docs/evidence/gallery-materials-liquid-glass-dark.png" alt="PRISM Gallery: native Liquid Glass sidebar and card refracting the desktop" width="100%">
 
@@ -23,9 +23,11 @@ Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridg
 
 ## Why PRISM
 
+- ⚡ **Performance first (0.3).** Composited glass shares GPUI surfaces (−83 % memory overhead on gpui-fast for six glass panels), resources are released as soon as a material drops, system preferences are observed instead of polled, stateless components render as plain elements (PRISM CPU overhead ≤ 10 % vs Kit in 9 of 11 scenarios), and a `PerformancePolicy` keeps native glass on chrome rather than on repeated content. See [Benchmarks 0.3](docs/benchmarks-0.3.md).
+- 🔮 **Liquid Glass over your own content (0.2).** Popovers, palettes and HUDs open as native child windows whose glass sees the app beneath them; on GPUI Fast, toolbars and cards refract content scrolling under them through window composition. Both backends (`gpui-pre`, `gpui-fast`) are supported by feature.
 - 🪟 **Honest materials.** You ask for *Glass*; the Adaptive Material Engine picks native Liquid Glass, native vibrancy, emulated translucency or solid, and tells you which one you got and why. Nothing emulated is ever labelled native.
 - 🎨 **Four visual languages, one API.** Liquid Glass, Material Expressive, Professional and Minimal are token sets. Switch at runtime; component state survives.
-- 🌗 **Light, dark, system, brand colours.** OKLCH tonal palettes with a WCAG contrast gate in the tests (4.5:1, 7:1 in high contrast).
+- 🌗 **Light, dark, system, brand colours.** OKLCH tonal palettes (Material 3 HCT for Material Expressive) with a WCAG contrast gate in the tests (4.5:1, 7:1 in high contrast).
 - ♿ **Accessible by default.** Roles, names and states on every control, keyboard focus rings, Reduce Motion / Transparency / Increase Contrast.
 - 🌀 **Motion that feels native.** Springs and curves per language, reduced-motion aware.
 - 🧪 **Tested like a product.** Behaviour and accessibility tests, pixel goldens for every language × mode, a native lifecycle soak, benchmarks.
@@ -50,14 +52,14 @@ A native Storybook built only from PRISM's public API: catalog, playgrounds, dia
 | **Buttons** | **Overlays** |
 | ![Buttons](docs/evidence/gallery-buttons-liquid-glass-light.png) | ![Overlays](docs/evidence/gallery-overlays-liquid-glass-light.png) |
 
-> **Status: 0.1.0, pre-release.** Verified on macOS 27.2.1 / Apple Silicon only. Windows and Linux are implemented and have CI jobs but have not been run. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
+> **Status: 0.3.0, first published release.** Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are built and tested headless in CI only, never visually certified. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
 
 ## Quick start
 
 ```toml
 [dependencies]
-prism-ui = "0.1"
-gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] } # GPUI macros resolve this crate by name
+prism-ui = "0.3"   # or: { version = "0.3", default-features = false, features = ["gpui-fast"] }
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] } # same backend as prism-ui; GPUI macros resolve this crate by name
 ```
 
 ```rust
@@ -109,14 +111,18 @@ theme inspector.
 | [`prism-platform`](crates/prism-platform) | Capability detection and native backdrops (`NSGlassEffectView`, `NSVisualEffectView`). |
 | [`prism-components`](crates/prism-components) | The components, theme runtime and GPUI Kit integration. |
 | [`apps/gallery`](apps/gallery) | PRISM Gallery. |
+| [`apps/lab`](apps/lab) | `prism-lab`: reproducible Kit vs PRISM × gpui-pre vs gpui-fast benchmarks (`scripts/lab.py`). |
 
 ## Docs
 
 - [Quick start](docs/quickstart.md) · [Integration guide](docs/guides/integration.md) ·
+  [Adopting PRISM in a GPUI Kit app](docs/guides/adopting-in-kit-apps.md) ·
   [Customization](docs/guides/customization.md) · [Creating components](docs/guides/creating-components.md) ·
   [Materials](docs/guides/materials.md) · [Accessibility](docs/guides/accessibility.md)
 - [Platform matrix](docs/platform-matrix.md) · [Limitations](docs/limitations.md) ·
-  [Liquid Glass spike](docs/spike-liquid-glass.md) · [Quality report](docs/quality-report.md)
+  [Liquid Glass spike](docs/spike-liquid-glass.md) · [Quality report](docs/quality-report.md) ·
+  [Benchmarks 0.3 (0.2 vs 0.3, Kit vs PRISM vs Bezel)](docs/benchmarks-0.3.md) · [Benchmarks 0.2](docs/benchmarks-0.2.md) · [Upstream proposals](docs/upstream) ·
+  [Publishing](docs/publishing.md)
 - [ADRs](docs/adr/README.md) · [AGENTS.md](AGENTS.md) (rules for AI agents and contributors) ·
   [skills/](skills) (Claude Code / Codex skills)
 
