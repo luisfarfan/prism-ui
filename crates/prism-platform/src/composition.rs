@@ -43,6 +43,13 @@
 //! longer in use, from the window. Nothing depends on another material
 //! rendering again. A window that closes first frees its whole tree.
 //!
+//! Removal can fail. A surface stays in the stack's release ledger (and in
+//! [`CompositionStats::pending_release`]) until it is **effectively released**:
+//! removed, or no longer part of the window's tree. A failed removal goes back
+//! into the ledger and is retried on a bounded backoff
+//! (`release_ledger::MAX_RELEASE_ATTEMPTS`); past the bound no timer retries,
+//! but the surface stays counted and the next flush attempts it again.
+//!
 //! Only compiled for macOS with the `gpui-fast` backend: gpui-pre has no
 //! composition API.
 
@@ -62,6 +69,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use crate::backdrop::BackdropKind;
 use crate::macos::BackdropView;
+use crate::release_ledger::{Owed, ReleaseLedger, release_all, retry_delay};
 
 /// Extra space around the glass inside its clipping host so the glass's own
 /// edge highlight and shadow are not cut into a square.
@@ -96,9 +104,13 @@ struct Stack {
     /// Shared content surfaces, index = layer; empty while no material is
     /// stacked (layer 0 then paints on the overlay surface).
     layers: Vec<WindowCompositionSurface>,
-    /// Native surfaces of dropped materials, still in the window's tree.
-    released: Vec<CompositionSurfaceId>,
+    /// Surfaces PRISM no longer uses but the window's tree may still hold:
+    /// dropped materials' native surfaces, and layers nothing needs. Counted
+    /// until their removal is confirmed.
+    released: ReleaseLedger<CompositionSurfaceId>,
     flush_scheduled: bool,
+    /// Consecutive flushes that could not reach the window's composition.
+    flush_failures: u32,
     /// A layer changed: the next flush redraws the window so materials
     /// prepainted earlier in the frame re-check against the new layout.
     needs_refresh: bool,
@@ -427,7 +439,7 @@ impl Drop for CompositedBackdrop {
         let _ = STACKS.try_with(|stacks| {
             if let Some(stack) = stacks.borrow_mut().get_mut(&id) {
                 stack.members.retain(|m| m.seq != seq);
-                stack.released.push(native);
+                stack.released.owe(native);
                 stack.generation.set(stack.generation.get().wrapping_add(1));
             }
         });
@@ -467,29 +479,32 @@ fn schedule_flush(app: &AsyncApp, window: AnyWindowHandle) {
         return;
     }
     app.spawn(async move |cx| {
-        if cx
-            .update_window(window, |_, window, _| flush(window))
-            .is_ok()
-        {
-            return;
-        }
-        let open = cx.update(|cx| cx.windows().iter().any(|w| w.window_id() == id));
-        if !open {
-            // The window is gone, and its composition tree with it.
-            STACKS.with(|stacks| stacks.borrow_mut().remove(&id));
-            return;
-        }
-        // The window is busy (a nested run loop, or mid-draw): try again
-        // shortly. Its surfaces stay accounted for in the meantime.
-        STACKS.with(|stacks| {
-            if let Some(stack) = stacks.borrow_mut().get_mut(&id) {
-                stack.flush_scheduled = false;
+        let outcome = cx.update_window(window, |_, window, _| flush(window));
+        let retry = match outcome {
+            Ok(retry) => retry,
+            Err(_) => {
+                let open = cx.update(|cx| cx.windows().iter().any(|w| w.window_id() == id));
+                if !open {
+                    // The window is gone, and its composition tree with it.
+                    STACKS.with(|stacks| stacks.borrow_mut().remove(&id));
+                    return;
+                }
+                // The window is busy (a nested run loop, or mid-draw): try
+                // again shortly. Its surfaces stay accounted for meanwhile.
+                STACKS.with(|stacks| {
+                    if let Some(stack) = stacks.borrow_mut().get_mut(&id) {
+                        stack.flush_scheduled = false;
+                    }
+                });
+                Some(std::time::Duration::from_millis(50))
             }
-        });
-        cx.background_executor()
-            .timer(std::time::Duration::from_millis(50))
-            .await;
-        cx.update(|cx| schedule_flush(&cx.to_async(), window));
+        };
+        // A flush that could not release everything asks to be retried after
+        // a backoff; the chain is bounded (`release_ledger`).
+        if let Some(delay) = retry {
+            cx.background_executor().timer(delay).await;
+            cx.update(|cx| schedule_flush(&cx.to_async(), window));
+        }
     })
     .detach();
 }
@@ -497,23 +512,30 @@ fn schedule_flush(app: &AsyncApp, window: AnyWindowHandle) {
 /// Removes the surfaces of dropped materials and every layer no material
 /// uses from `window` (all of them once nothing is stacked); forgets the
 /// window once PRISM holds nothing in it.
-fn flush(window: &mut Window) {
+///
+/// A surface that could not be removed stays in the stack's ledger, counted,
+/// and its failure is recorded. Returns when to retry: `None` when everything
+/// is released, or the retry bound was reached (the surface stays counted and
+/// the next flush tries again).
+fn flush(window: &mut Window) -> Option<std::time::Duration> {
     let id = window.window_handle().window_id();
     let Ok(composition) = window.enable_window_composition() else {
-        // Leave everything in the stack: the next flush retries.
-        STACKS.with(|stacks| {
-            if let Some(stack) = stacks.borrow_mut().get_mut(&id) {
-                stack.flush_scheduled = false;
-            }
+        // Nothing was taken out of the stack, so nothing is forgotten.
+        return STACKS.with(|stacks| {
+            let mut stacks = stacks.borrow_mut();
+            let stack = stacks.get_mut(&id)?;
+            stack.flush_scheduled = false;
+            stack.flush_failures = stack.flush_failures.saturating_add(1);
+            retry_delay(stack.flush_failures)
         });
-        return;
     };
-    let (released, unused, refresh) = STACKS.with(|stacks| {
+    let (owed, refresh) = STACKS.with(|stacks| {
         let mut stacks = stacks.borrow_mut();
         let Some(stack) = stacks.get_mut(&id) else {
-            return (Vec::new(), Vec::new(), false);
+            return (Vec::new(), false);
         };
         stack.flush_scheduled = false;
+        stack.flush_failures = 0;
         let top = stack
             .members
             .iter()
@@ -524,22 +546,50 @@ fn flush(window: &mut Window) {
         // Unstacked (top 0): layer 0 goes back to the overlay surface.
         let keep = if top == 0 { 0 } else { top + 1 };
         let unused = stack.layers.split_off(keep.min(stack.layers.len()));
-        let released = std::mem::take(&mut stack.released);
-        let refresh = std::mem::take(&mut stack.needs_refresh);
-        if stack.members.is_empty() && stack.layers.is_empty() {
+        // Unused layers are owed like dropped surfaces: if their removal
+        // fails they must not vanish from the books.
+        let mut owed = stack.released.take();
+        owed.extend(unused.iter().map(|layer| Owed::new(layer.id())));
+        (owed, std::mem::take(&mut stack.needs_refresh))
+    });
+    let attempted = !owed.is_empty();
+    // Removal runs without the stack borrowed: it re-enters the window.
+    let failed = release_all(owed, |surface| {
+        match composition.remove_surface(*surface) {
+            Ok(()) => true,
+            Err(error) => {
+                // `remove_surface` rolls back on failure: the surface is
+                // still in the tree unless the tree no longer knows it.
+                let gone = composition.surface_kind(*surface).is_err();
+                if !gone {
+                    log::warn!("PRISM: releasing a composition surface failed: {error:#}");
+                }
+                gone
+            }
+        }
+    });
+    let removed = attempted;
+    let retry = STACKS.with(|stacks| {
+        let mut stacks = stacks.borrow_mut();
+        if !failed.is_empty() {
+            // Still in the window: keep it counted, and keep the window's
+            // entry alive even when PRISM holds nothing else in it.
+            let stack = stacks.entry(id).or_default();
+            stack.released.restore(failed);
+            stack.needs_refresh |= refresh;
+        }
+        let retry = stacks
+            .get(&id)
+            .and_then(|stack| stack.released.next_retry());
+        if let Some(stack) = stacks.get(&id)
+            && stack.members.is_empty()
+            && stack.layers.is_empty()
+            && stack.released.is_empty()
+        {
             stacks.remove(&id);
         }
-        (released, unused, refresh)
+        retry
     });
-    let removed = !released.is_empty() || !unused.is_empty();
-    for surface in released
-        .into_iter()
-        .chain(unused.iter().map(WindowCompositionSurface::id))
-    {
-        if let Err(error) = composition.remove_surface(surface) {
-            log::warn!("PRISM: releasing a composition surface failed: {error:#}");
-        }
-    }
     if removed {
         // Layer 0 materials may have switched back to the overlay surface.
         touch(id);
@@ -547,4 +597,5 @@ fn flush(window: &mut Window) {
     if removed || refresh {
         window.refresh();
     }
+    retry
 }

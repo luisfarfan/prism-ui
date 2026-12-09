@@ -15,8 +15,15 @@ it holds on any Mac:
 
 A check fails when the current ratio exceeds the reference ratio by more
 than its tolerance: the larger of a floor and twice the reference's own
-run-to-run spread (IQR of the per-run ratios). Missing reference cases,
-missing metrics and too few runs are reported as failures, never skipped. Prints a table; exits 1 on failure only with --strict.
+run-to-run spread (IQR of the per-run ratios). Missing metrics, a missing
+Kit stack and too few runs are failures. Prints a table; exits 1 on failure
+only with --strict.
+
+Coverage: every scenario/backend the reference measured is mandatory. Under
+--strict a case, backend (idle, glass-churn release) or metric the current run
+did not produce is a failure (`MISSING case`), and so is a run that evaluated
+nothing: a partial run can never pass. Without --strict the same gaps are
+listed as `not measured` and do not fail, so a short CI run stays informative.
 CI runs it without --strict (shared runners are noisy); run it with
 --strict locally before a release.
 
@@ -87,16 +94,23 @@ def iqr(xs):
     return q[2] - q[0]
 
 
-def compare(current, reference, metric, floor, label, scenarios, rows, min_runs):
+def compare(current, reference, metric, floor, label, scenarios, rows, min_runs, strict=False):
     ok = True
     cases = sorted({(r["scenario"], r["backend"]) for r in reference
                     if r["stack"] == "prism" and r["scenario"] in scenarios
                     and get(r, metric) is not None})
     ran = {(r["scenario"], r["backend"]) for r in current if r["stack"] == "prism"}
+    if not cases:
+        # A reference without this metric cannot certify anything.
+        rows.append((label, "(reference)", "-", "-", "-", "MISSING reference" if strict else "not measured"))
+        return not strict
     for scenario, backend in cases:
-        if (scenario, backend) not in ran:
-            continue  # the current run chose not to measure this case
         case = f"{scenario} / {backend}"
+        if (scenario, backend) not in ran:
+            # Never silently skipped: the gap is listed, and fails a strict run.
+            rows.append((label, case, "-", "-", "-", "MISSING case" if strict else "not measured"))
+            ok &= not strict
+            continue
         base = base_stack(current, reference, scenario, backend)
         if base is None:
             rows.append((label, case, "-", "-", "-", "MISSING kit stack"))
@@ -119,33 +133,32 @@ def compare(current, reference, metric, floor, label, scenarios, rows, min_runs)
     return ok
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("current", help="raw.jsonl of the run to check")
-    ap.add_argument("--reference", default=str(REFERENCE))
-    ap.add_argument("--min-runs", type=int, default=1, help="paired runs needed per case")
-    ap.add_argument("--strict", action="store_true", help="exit 1 on a regression")
-    args = ap.parse_args()
-
-    current, reference = load(args.current), load(args.reference)
-    if not current or not reference:
-        print("perf_gate: no untainted records in", args.current if not current else args.reference)
-        return 1 if args.strict else 0
+def evaluate(current, reference, min_runs=1, strict=False):
+    """Runs every check; returns (rows, ok). Pure: no I/O, testable."""
     rows = []
     ok = True
     everything = {r["scenario"] for r in reference}
     for name, metric in OVERHEAD_METRICS:
         ok &= compare(current, reference, metric, OVERHEAD_FLOOR, f"overhead {name}",
-                      everything - {"idle"}, rows, args.min_runs)
+                      everything - {"idle"}, rows, min_runs, strict)
     ok &= compare(current, reference, "memory.total_mb", MEMORY_FLOOR, "memory",
-                  MATERIAL_SCENARIOS, rows, args.min_runs)
+                  MATERIAL_SCENARIOS, rows, min_runs, strict)
 
+    def prism(recs, scenario, backend=None):
+        return [r for r in recs if r["scenario"] == scenario and r["stack"] == "prism"
+                and (backend is None or r["backend"] == backend)]
+
+    # Idle: every backend the reference measured must be measured now.
     idle = defaultdict(list)
-    for r in current:
-        if r["scenario"] == "idle" and r["stack"] == "prism":
-            idle[r["backend"]].append(get(r, "process.cpu_percent"))
-    for backend, values in sorted(idle.items()):
-        values = [v for v in values if v is not None]
+    for r in prism(current, "idle"):
+        idle[r["backend"]].append(get(r, "process.cpu_percent"))
+    for backend in sorted({r["backend"] for r in prism(reference, "idle")} | set(idle)):
+        if backend not in idle:
+            rows.append(("idle cpu", backend, "-", "-", f"<= {IDLE_CPU_CEILING} %",
+                         "MISSING case" if strict else "not measured"))
+            ok &= not strict
+            continue
+        values = [v for v in idle[backend] if v is not None]
         if not values:
             rows.append(("idle cpu", backend, "-", "-", f"<= {IDLE_CPU_CEILING} %", "MISSING data"))
             ok = False
@@ -156,15 +169,41 @@ def main():
         rows.append(("idle cpu", backend, "-", f"{cpu:.2f} %", f"<= {IDLE_CPU_CEILING} %",
                      "ok" if passed else "REGRESSION"))
 
-    for r in current:
-        # Only gpui-fast composites glass: gpui-pre has nothing to release.
-        if r["scenario"] == "glass-churn" and r["stack"] == "prism" and r["backend"] == "gpui-fast":
-            released = get(r, "release.observed")
-            passed = bool(released)
-            ok &= passed
-            rows.append(("release", f"{r['backend']} run {r.get('run')}", "-",
-                         f"{get(r, 'release.ms')} ms", "released",
-                         "ok" if passed else ("MISSING data" if released is None else "REGRESSION")))
+    # Release: only gpui-fast composites glass (gpui-pre has nothing to
+    # release), and it must have been measured whenever the reference did.
+    churn = prism(current, "glass-churn", "gpui-fast")
+    if not churn and prism(reference, "glass-churn", "gpui-fast"):
+        rows.append(("release", "gpui-fast", "-", "-", "released",
+                     "MISSING case" if strict else "not measured"))
+        ok &= not strict
+    for r in churn:
+        released = get(r, "release.observed")
+        passed = bool(released)
+        ok &= passed
+        rows.append(("release", f"{r['backend']} run {r.get('run')}", "-",
+                     f"{get(r, 'release.ms')} ms", "released",
+                     "ok" if passed else ("MISSING data" if released is None else "REGRESSION")))
+
+    if strict and not any(row[-1] == "ok" for row in rows):
+        rows.append(("coverage", "-", "-", "-", ">= 1 check", "MISSING data"))
+        ok = False
+    return rows, ok
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("current", help="raw.jsonl of the run to check")
+    ap.add_argument("--reference", default=str(REFERENCE))
+    ap.add_argument("--min-runs", type=int, default=1, help="paired runs needed per case")
+    ap.add_argument("--strict", action="store_true",
+                    help="exit 1 on a regression or on any missing case, backend or metric")
+    args = ap.parse_args(argv)
+
+    current, reference = load(args.current), load(args.reference)
+    if not current or not reference:
+        print("perf_gate: no untainted records in", args.current if not current else args.reference)
+        return 1 if args.strict else 0
+    rows, ok = evaluate(current, reference, args.min_runs, args.strict)
 
     header = ("check", "case", "ref", "now", "limit", "")
     widths = [max(len(str(c)) for c in col) for col in zip(*rows, header)]
