@@ -7,14 +7,19 @@
 //!
 //! Applications should depend on the `prism-ui` facade instead of this crate.
 
+#[cfg(all(target_os = "macos", feature = "gpui-fast"))]
+mod composed;
 pub mod controls;
+pub mod diagnostics;
 pub mod display;
 pub mod engineering;
 pub mod icon;
 pub mod kit;
 pub mod motion;
 pub mod navigation;
+pub mod overlay_host;
 pub mod overlays;
+pub mod scroll;
 pub mod shell;
 pub mod surface;
 pub mod text;
@@ -35,7 +40,9 @@ pub use icon::{Icon, IconName};
 pub use navigation::{
     Breadcrumbs, Pagination, Sidebar, SidebarItem, SidebarSection, Tabs, Toolbar, ToolbarGroup,
 };
+pub use overlay_host::{NativeOverlay, OverlayOptions, Side};
 pub use overlays::{Field, confirm, open_command_palette, toast};
+pub use scroll::{ScrollScope, scroll_scope};
 pub use shell::{AppShell, StatusBar, drag_region, sync_window, window_options};
 pub use surface::{Surface, box_shadows};
 pub use text::{Text, TextRole, Tone};

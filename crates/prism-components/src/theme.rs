@@ -208,6 +208,41 @@ impl Prism {
         cx.refresh_windows();
     }
 
+    /// Follows system accessibility preferences (Reduce Transparency,
+    /// Reduce Motion, Increase Contrast), accent color and appearance while
+    /// the app is running, including while it is in the background (System
+    /// Settings is frontmost when the user changes them).
+    ///
+    /// AppKit posts no notification GPUI forwards, and gpui-base reads
+    /// reduce-motion only once at init, so PRISM re-reads the three
+    /// `NSWorkspace` flags every 500 ms (three property reads) and
+    /// re-resolves tokens only when something changed. `prism_ui::init`
+    /// installs it.
+    pub fn observe_system_preferences(cx: &mut App) {
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(500))
+                    .await;
+                // The task is dropped with the app, ending the loop.
+                cx.update(|cx| {
+                    let detected = Capabilities::detect();
+                    let current = cx.prism();
+                    if current.detected.accessibility != detected.accessibility
+                        || current.detected.accent_color != detected.accent_color
+                    {
+                        let appearance = appearance_of(cx.window_appearance());
+                        let next = Self::compute(current.settings, appearance, detected);
+                        cx.set_global(next);
+                        Self::sync_kit_theme(cx);
+                        cx.refresh_windows();
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
     pub fn settings(&self) -> &PrismSettings {
         &self.settings
     }

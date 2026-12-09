@@ -39,7 +39,9 @@ pub use prism_platform as platform;
 pub use prism_tokens as tokens;
 
 pub use prism_components::*;
-pub use prism_materials::{Material, Placement, Realization, Resolution, SurfaceRole};
+pub use prism_materials::{
+    Material, Placement, Realization, Reason, Resolution, Samples, Strategy, SurfaceRole,
+};
 pub use prism_tokens::{ColorMode, ContrastLevel, Density, Rgba, VisualLanguage};
 
 /// The GPUI framework, as re-exported by GPUI Kit.
@@ -60,7 +62,8 @@ pub mod prelude {
     pub use crate::components::overlays::*;
     pub use crate::components::shell::*;
     pub use crate::components::{
-        ActivePrism, Icon, IconName, Prism, PrismSettings, Surface, Text, TextRole, ToHsla, Tone,
+        ActivePrism, Icon, IconName, NativeOverlay, OverlayOptions, Prism, PrismSettings, Side,
+        Surface, Text, TextRole, ToHsla, Tone, scroll_scope,
     };
     pub use crate::materials::{Material, Placement, Realization, Resolution, SurfaceRole};
     pub use crate::tokens::{ColorMode, ContrastLevel, Density, Rgba, VisualLanguage};
@@ -76,6 +79,8 @@ pub mod prelude {
 pub fn init(settings: PrismSettings, cx: &mut App) {
     gpui_kit::init(cx);
     Prism::init(settings, cx);
+    prism_components::overlay_host::init(cx);
+    Prism::observe_system_preferences(cx);
 }
 
 /// Runs a PRISM application: creates the GPUI app with the full Lucide icon

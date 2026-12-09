@@ -37,6 +37,8 @@ pub enum Page {
     Shape,
     Motion,
     Materials,
+    NativeOverlays,
+    Refraction,
     Diagnostics,
     Buttons,
     Selection,
@@ -63,6 +65,8 @@ impl Page {
                 Page::Shape,
                 Page::Motion,
                 Page::Materials,
+                Page::NativeOverlays,
+                Page::Refraction,
                 Page::Diagnostics,
             ],
         ),
@@ -103,6 +107,8 @@ impl Page {
             Page::Shape => "Shape & Space",
             Page::Motion => "Motion",
             Page::Materials => "Materials",
+            Page::NativeOverlays => "Native Overlays",
+            Page::Refraction => "Refraction Lab",
             Page::Diagnostics => "Diagnostics",
             Page::Buttons => "Buttons",
             Page::Selection => "Selection",
@@ -138,6 +144,8 @@ impl Page {
             Page::Shape => IconName::Frame,
             Page::Motion => IconName::Zap,
             Page::Materials => IconName::Layers,
+            Page::NativeOverlays => IconName::PanelTop,
+            Page::Refraction => IconName::Sparkles,
             Page::Diagnostics => IconName::Gauge,
             Page::Buttons => IconName::MousePointerClick,
             Page::Selection => IconName::SquareCheck,
@@ -156,7 +164,7 @@ impl Page {
 
     /// Pages that manage their own scrolling and fill the window.
     pub const fn fills(self) -> bool {
-        matches!(self, Page::Workspace | Page::Secrets)
+        matches!(self, Page::Workspace | Page::Secrets | Page::Refraction)
     }
 }
 
@@ -212,6 +220,10 @@ pub struct Gallery {
     pub reveal: bool,
     pub settings_tab: usize,
     pub workspace_tab: usize,
+    pub overlay: Option<NativeOverlay>,
+    pub last_menu_choice: Option<SharedString>,
+    pub refraction_scroll: ScrollHandle,
+    pub refraction_auto: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -306,6 +318,10 @@ impl Gallery {
             reveal: false,
             settings_tab: 0,
             workspace_tab: 0,
+            overlay: None,
+            last_menu_choice: None,
+            refraction_scroll: ScrollHandle::new(),
+            refraction_auto: false,
             _subscriptions: subs,
         }
     }
@@ -746,13 +762,18 @@ impl Render for Gallery {
         let body = if page.fills() {
             div().size_full().child(content).into_any_element()
         } else {
-            div()
-                .id(SharedString::from(format!("page-{}", page.slug())))
-                .size_full()
-                .overflow_y_scroll()
-                .track_scroll(&self.page_scroll)
-                .child(content)
-                .into_any_element()
+            // Native surfaces inside pick this handle up and keep the page
+            // scrolling (limitation 12); pages pass no handles themselves.
+            prism_ui::scroll_scope(
+                &self.page_scroll,
+                div()
+                    .id(SharedString::from(format!("page-{}", page.slug())))
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.page_scroll)
+                    .child(content),
+            )
+            .into_any_element()
         };
         let sidebar = self.sidebar(cx);
         let toolbar = self.toolbar(cx);

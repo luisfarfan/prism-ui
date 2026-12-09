@@ -10,6 +10,14 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 use prism_materials::{Material, Placement, Realization, Resolution, SurfaceRole};
+
+use crate::diagnostics::{self, Rendered, SurfaceRecord};
+
+/// The composited glass handle on gpui-fast; uninhabited on gpui-pre.
+#[cfg(all(target_os = "macos", feature = "gpui-fast"))]
+type ComposedBackdrop = std::rc::Rc<prism_platform::CompositedBackdrop>;
+#[cfg(not(all(target_os = "macos", feature = "gpui-fast")))]
+type ComposedBackdrop = std::convert::Infallible;
 use prism_platform::NativeBackdrop;
 use prism_tokens::{Rgba, Shadow};
 
@@ -120,10 +128,10 @@ impl Surface {
     ///
     /// GPUI gives a native view (glass, vibrancy) a hitbox that blocks all
     /// mouse input to what is behind it, scroll included, so a scrollable
-    /// page stops scrolling while the pointer is over a native surface inside
-    /// it. Pass the page's [`ScrollHandle`] (the one given to
-    /// `track_scroll`) to keep it scrolling. Not needed for anchored chrome
-    /// or for scrollable content *inside* the surface.
+    /// page would stop scrolling while the pointer is over a native surface
+    /// inside it. Surfaces inside a [`scroll_scope`](crate::scroll_scope)
+    /// pick the scope's handle up automatically; use this only to override
+    /// it or for a scroll container you cannot wrap.
     pub fn scroll_passthrough(mut self, handle: &ScrollHandle) -> Self {
         self.scroll_passthrough = Some(handle.clone());
         self
@@ -228,6 +236,8 @@ fn corner_mask(bounds: Bounds<Pixels>, radius: Pixels, color: Rgba, window: &mut
 
 impl RenderOnce for Surface {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        #[allow(unused_mut)]
+        let mut composed_glass: Option<AnyElement> = None;
         let resolution = self.resolution(cx);
         let radius = self.radius.unwrap_or_else(|| self.default_radius(cx));
         let elevation = self.elevation.unwrap_or_else(|| self.default_elevation());
@@ -240,8 +250,66 @@ impl RenderOnce for Surface {
             geometry.outlined && !matches!(self.role, SurfaceRole::Window | SurfaceRole::Content),
         );
 
+        // An overlay window is transparent: no backing behind rounded corners.
+        let in_overlay_window = resolution.placement == Placement::OverlayWindow;
+        let scroll_passthrough = self
+            .scroll_passthrough
+            .clone()
+            .or_else(crate::scroll::current);
         let mut native = None;
+        let mut rendered = Rendered::Painted;
+        // gpui-fast: glass composited between GPUI layers samples the app's
+        // own content (Placement::Floating).
+        #[allow(unused_mut)]
+        let mut composed: Option<ComposedBackdrop> = None;
+        // gpui-fast: every native material is composited between GPUI layers
+        // (its content on a GPUI surface above it). This is what lets
+        // Placement::Floating glass sample in-window content, and it keeps
+        // content above native views once a window composes (ADR 0010).
+        #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
         if let Some(kind) = resolution.realization.backdrop() {
+            let glass = matches!(resolution.realization, Realization::NativeGlass { .. });
+            let state = window.use_keyed_state(
+                (
+                    self.id.clone(),
+                    if glass {
+                        "prism-composited-glass"
+                    } else {
+                        "prism-composited-vibrancy"
+                    },
+                ),
+                cx,
+                move |window, _| {
+                    prism_platform::CompositedBackdrop::new(kind, window)
+                        .map(std::rc::Rc::new)
+                        .map_err(|error| {
+                            diagnostics::report_native_error("composited material", &error);
+                            format!("{error:#}")
+                        })
+                },
+            );
+            match state.read(cx).clone() {
+                Ok(backdrop) => {
+                    backdrop.configure(kind, radius);
+                    backdrop.set_appearance(Some(cx.prism().is_dark()));
+                    composed = Some(backdrop);
+                    rendered = Rendered::Native {
+                        view: if glass {
+                            "NSGlassEffectView (composited)"
+                        } else {
+                            "NSVisualEffectView (composited)"
+                        },
+                    };
+                }
+                Err(error) => rendered = Rendered::FellBack { error },
+            }
+        }
+        let backdrop_kind = if composed.is_some() || matches!(rendered, Rendered::FellBack { .. }) {
+            None
+        } else {
+            resolution.realization.backdrop()
+        };
+        if let Some(kind) = backdrop_kind {
             let glass = matches!(resolution.realization, Realization::NativeGlass { .. });
             let state = window.use_keyed_state(
                 (
@@ -253,19 +321,49 @@ impl RenderOnce for Surface {
                     },
                 ),
                 cx,
-                move |window, cx| NativeBackdrop::new(kind, window, cx).ok(),
+                move |window, cx| {
+                    NativeBackdrop::new(kind, window, cx).map_err(|error| {
+                        diagnostics::report_native_error("surface backdrop", &error);
+                        format!("{error:#}")
+                    })
+                },
             );
-            if let Some(backdrop) = state.read(cx).clone() {
-                backdrop.configure(kind, radius);
-                backdrop.set_appearance(Some(cx.prism().is_dark()));
-                let view = backdrop.view();
-                // Shown for a frame or two where the native view lags its
-                // element during scroll/resize, instead of the desktop.
-                view.set_background(backing.hsla(), cx);
-                native = Some(view);
+            match state.read(cx).clone() {
+                Ok(backdrop) => {
+                    backdrop.configure(kind, radius);
+                    backdrop.set_appearance(Some(cx.prism().is_dark()));
+                    let view = backdrop.view();
+                    // Shown for a frame or two where the native view lags its
+                    // element during scroll/resize, instead of the desktop.
+                    let background = if in_overlay_window {
+                        gpui_kit::transparent_black()
+                    } else {
+                        backing.hsla()
+                    };
+                    view.set_background(background, cx);
+                    native = Some(view);
+                    rendered = Rendered::Native {
+                        view: if glass {
+                            "NSGlassEffectView"
+                        } else {
+                            "NSVisualEffectView"
+                        },
+                    };
+                }
+                Err(error) => rendered = Rendered::FellBack { error },
             }
         }
-        let is_native = native.is_some();
+        diagnostics::record_surface(SurfaceRecord {
+            id: self.id.to_string(),
+            role: resolution.role,
+            placement: resolution.placement,
+            requested: resolution.requested,
+            resolved: resolution.realization,
+            reason: resolution.reason,
+            rendered,
+        });
+        let has_native_view = native.is_some();
+        let is_native = has_native_view || composed.is_some();
         // If the native view could not be created (headless window, test
         // platform), fall back to an emulated fill rather than nothing.
         let fill = resolution
@@ -278,7 +376,8 @@ impl RenderOnce for Surface {
             _ => None,
         };
 
-        self.base
+        let element = self
+            .base
             .relative()
             .rounded(px(radius))
             .when_some(fill, |this, fill| this.bg(fill.hsla()))
@@ -290,17 +389,21 @@ impl RenderOnce for Surface {
             })
             .when_some(edge, |this, edge| this.border_1().border_color(edge.hsla()))
             .when_some(native, |this, view| {
-                this.child(div().absolute().inset_0().child(view)).child(
-                    // GPUI routes mouse events to a hovered native view. This
-                    // shield sits above it so hover, clicks and the cursor stay
-                    // with GPUI content, while scroll still reaches the
-                    // scrollable ancestors behind it.
+                this.child(div().absolute().inset_0().child(view))
+            })
+            .when(is_native, |this| {
+                // GPUI routes mouse events to a hovered native view (and on
+                // gpui-fast a composited native surface blocks what is
+                // behind it). This shield sits above it so hover, clicks and
+                // the cursor stay with GPUI content, and forwards scroll to
+                // the enclosing scroll scope.
+                this.child(
                     div()
                         .id((self.id.clone(), "prism-native-shield"))
                         .absolute()
                         .inset_0()
                         .block_mouse_except_scroll()
-                        .when_some(self.scroll_passthrough.clone(), |shield, handle| {
+                        .when_some(scroll_passthrough, |shield, handle| {
                             shield.on_scroll(move |event, window, _| {
                                 let delta = event.delta.pixel_delta(window.line_height());
                                 let max = handle.max_offset();
@@ -315,17 +418,34 @@ impl RenderOnce for Surface {
                 )
             })
             .children(self.children)
-            .when(is_native && radius > 0.0, |this| {
-                this.child(
-                    canvas(
-                        |_, _, _| {},
-                        move |bounds, _, window, _| {
-                            corner_mask(bounds, px(radius), backing, window)
-                        },
+            .when(
+                has_native_view && radius > 0.0 && !in_overlay_window,
+                |this| {
+                    this.child(
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds, _, window, _| {
+                                corner_mask(bounds, px(radius), backing, window)
+                            },
+                        )
+                        .absolute()
+                        .inset_0(),
                     )
-                    .absolute()
-                    .inset_0(),
-                )
-            })
+                },
+            )
+            .into_any_element();
+        #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
+        if let Some(backdrop) = composed {
+            composed_glass = Some(
+                crate::composed::ComposedGlass {
+                    backdrop,
+                    child: Some(element),
+                }
+                .into_any_element(),
+            );
+            return composed_glass.unwrap_or_else(|| gpui_kit::Empty.into_any_element());
+        }
+        let _ = composed;
+        composed_glass.unwrap_or(element)
     }
 }

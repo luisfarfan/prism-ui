@@ -591,7 +591,6 @@ pub fn materials(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
         role,
     )
     .material(g.material)
-    .scroll_passthrough(&g.page_scroll)
     .when_some(tint, |s, t| s.tint(t))
     .w(px(360.))
     .h(px(220.))
@@ -627,7 +626,6 @@ pub fn materials(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
                         SurfaceRole::Card,
                     )
                     .material(*m)
-                    .scroll_passthrough(&g.page_scroll)
                     .h(px(110.))
                     .p(px(14.))
                     .child(Text::headline(m.name())),
@@ -741,48 +739,47 @@ pub fn diagnostics(_: &mut Gallery, window: &mut Window, cx: &mut Context<Galler
     page(
         "Diagnostics",
         "Detected capabilities and the decisions PRISM makes from them. Only behavior executed on this machine is certified; other platforms are compile-checked in CI.",
-        vec![
-            heading("Capabilities", None),
-            Card::new("diag-caps")
-                .children(report.into_iter().map(|(k, v)| kv(k, Text::mono(v))))
-                .child(kv(
-                    "Backing scale factor",
-                    Text::mono(format!("{scale:.1}x")),
-                ))
-                .child(kv(
-                    "System reduce transparency",
-                    Text::mono(detected.accessibility.reduce_transparency.to_string()),
-                ))
-                .child(kv(
-                    "System reduce motion",
-                    Text::mono(detected.accessibility.reduce_motion.to_string()),
-                ))
-                .child(kv(
-                    "System increase contrast",
-                    Text::mono(detected.accessibility.increase_contrast.to_string()),
-                ))
-                .into_any_element(),
-            heading(
-                "Resolved materials",
-                Some("What each surface role becomes with the current language and settings."),
-            ),
-            Card::new("diag-materials")
-                .children(resolutions.into_iter().map(|(role, r)| {
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(12.))
-                        .py(px(5.))
-                        .child(
-                            div()
-                                .w(px(110.))
-                                .child(Text::new(role.name()).weight(Weight::MEDIUM)),
-                        )
-                        .child(div().w(px(110.)).child(Text::secondary(r.requested.name())))
-                        .child(
-                            div()
-                                .w(px(190.))
-                                .child(Badge::new(r.realization.label()).status(
+        {
+            let mut sections = vec![
+                heading("Capabilities", None),
+                Card::new("diag-caps")
+                    .children(report.into_iter().map(|(k, v)| kv(k, Text::mono(v))))
+                    .child(kv(
+                        "Backing scale factor",
+                        Text::mono(format!("{scale:.1}x")),
+                    ))
+                    .child(kv(
+                        "System reduce transparency",
+                        Text::mono(detected.accessibility.reduce_transparency.to_string()),
+                    ))
+                    .child(kv(
+                        "System reduce motion",
+                        Text::mono(detected.accessibility.reduce_motion.to_string()),
+                    ))
+                    .child(kv(
+                        "System increase contrast",
+                        Text::mono(detected.accessibility.increase_contrast.to_string()),
+                    ))
+                    .into_any_element(),
+                heading(
+                    "Resolved materials",
+                    Some("What each surface role becomes with the current language and settings."),
+                ),
+                Card::new("diag-materials")
+                    .children(resolutions.into_iter().map(|(role, r)| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .py(px(5.))
+                            .child(
+                                div()
+                                    .w(px(110.))
+                                    .child(Text::new(role.name()).weight(Weight::MEDIUM)),
+                            )
+                            .child(div().w(px(110.)).child(Text::secondary(r.requested.name())))
+                            .child(div().w(px(190.)).child(
+                                Badge::new(r.realization.label()).status(
                                     if r.realization.is_liquid_glass() {
                                         Status::Success
                                     } else if r.realization.is_native() {
@@ -790,23 +787,26 @@ pub fn diagnostics(_: &mut Gallery, window: &mut Window, cx: &mut Context<Galler
                                     } else {
                                         Status::Neutral
                                     },
-                                )),
-                        )
-                        .child(div().flex_1().child(Text::caption(r.reason.explain())))
-                }))
-                .into_any_element(),
-            heading("Window", None),
-            Card::new("diag-window")
-                .child(kv(
-                    "Background appearance",
-                    Text::mono(format!("{:?}", prism.window_background())),
-                ))
-                .child(kv("Visual language", Text::new(prism.language().name())))
-                .child(kv(
-                    "Appearance",
-                    Text::new(if prism.is_dark() { "Dark" } else { "Light" }),
-                ))
-                .into_any_element(),
-        ],
+                                ),
+                            ))
+                            .child(div().flex_1().child(Text::caption(r.reason.explain())))
+                    }))
+                    .into_any_element(),
+                heading("Window", None),
+                Card::new("diag-window")
+                    .child(kv(
+                        "Background appearance",
+                        Text::mono(format!("{:?}", prism.window_background())),
+                    ))
+                    .child(kv("Visual language", Text::new(prism.language().name())))
+                    .child(kv(
+                        "Appearance",
+                        Text::new(if prism.is_dark() { "Dark" } else { "Light" }),
+                    ))
+                    .into_any_element(),
+            ];
+            sections.extend(super::surface_records());
+            sections
+        },
     )
 }

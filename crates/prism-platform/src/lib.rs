@@ -18,10 +18,17 @@
 
 mod backdrop;
 mod caps;
+#[cfg(all(target_os = "macos", feature = "gpui-fast"))]
+mod composition;
 #[cfg(target_os = "macos")]
 mod macos;
+mod window;
 
 pub use backdrop::{BackdropKind, GlassStyle, NativeBackdrop, VibrancyMaterial};
 pub use caps::{
-    AccessibilityPreferences, Capabilities, LinuxSession, Os, OsVersion, WindowBackdropSupport,
+    AccessibilityPreferences, Backend, Capabilities, LinuxSession, Os, OsVersion,
+    WindowBackdropSupport,
 };
+#[cfg(all(target_os = "macos", feature = "gpui-fast"))]
+pub use composition::CompositedBackdrop;
+pub use window::{attach_child_window, detach_child_window};
