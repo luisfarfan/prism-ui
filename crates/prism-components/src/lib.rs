@@ -36,7 +36,7 @@ pub use display::{
 pub use engineering::{
     CodeEditor, DiffView, LogLevel, LogLine, LogView, TerminalFrame, code_editor_state, diff_state,
 };
-pub use icon::{Icon, IconName};
+pub use icon::{Icon, IconName, Symbol};
 pub use navigation::{
     Breadcrumbs, Pagination, Sidebar, SidebarItem, SidebarSection, Tabs, Toolbar, ToolbarGroup,
 };
@@ -46,4 +46,4 @@ pub use scroll::{ScrollScope, scroll_scope};
 pub use shell::{AppShell, StatusBar, drag_region, sync_window, window_options};
 pub use surface::{Surface, box_shadows};
 pub use text::{Text, TextRole, Tone};
-pub use theme::{ActivePrism, Prism, PrismSettings, ToHsla};
+pub use theme::{ActivePrism, CustomLanguage, Prism, PrismSettings, ToHsla};

@@ -62,8 +62,8 @@ pub mod prelude {
     pub use crate::components::overlays::*;
     pub use crate::components::shell::*;
     pub use crate::components::{
-        ActivePrism, Icon, IconName, NativeOverlay, OverlayOptions, Prism, PrismSettings, Side,
-        Surface, Text, TextRole, ToHsla, Tone, scroll_scope,
+        ActivePrism, CustomLanguage, Icon, IconName, NativeOverlay, OverlayOptions, Prism,
+        PrismSettings, Side, Surface, Symbol, Text, TextRole, ToHsla, Tone, scroll_scope,
     };
     pub use crate::materials::{Material, Placement, Realization, Resolution, SurfaceRole};
     pub use crate::tokens::{ColorMode, ContrastLevel, Density, Rgba, VisualLanguage};

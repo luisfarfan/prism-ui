@@ -421,12 +421,7 @@ mod tests {
         let display = Bounds::new(point(px(0.), px(0.)), size(px(1920.), px(300.)));
         let mut o = opts(Side::Below);
         o.anchor.origin.y = px(200.);
-        let b = place(
-            &o,
-            point(px(0.), px(0.)),
-            size(px(800.), px(600.)),
-            display,
-        );
+        let b = place(&o, point(px(0.), px(0.)), size(px(800.), px(600.)), display);
         assert_eq!(b.origin.y, px(200. - 6. - 150.));
     }
 

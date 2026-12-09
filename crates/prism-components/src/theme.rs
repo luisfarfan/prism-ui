@@ -2,6 +2,8 @@
 //! capabilities and motion, and keeps GPUI Component's theme in sync so the
 //! wrapped GPUI Kit widgets (inputs, tables, menus…) match PRISM.
 
+use std::rc::Rc;
+
 use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, Window, WindowAppearance, px};
 use prism_materials::{
@@ -88,10 +90,68 @@ impl PrismSettings {
     }
 }
 
+/// The token adjustment a [`CustomLanguage`] applies after resolution.
+type TokenTweak = Rc<dyn Fn(&ThemeConfig, &mut Tokens)>;
+
+/// A visual language defined by an application on top of a built-in one.
+///
+/// The base language decides component composition, materials and motion;
+/// `tweak` then edits the resolved tokens (colors, type scale, spacing,
+/// geometry, elevation) for every appearance, contrast level and density.
+/// Install it with [`Prism::set_custom_language`].
+///
+/// ```ignore
+/// let brand = CustomLanguage::new("Acme", VisualLanguage::Professional, |config, t| {
+///     t.geometry.radius_md = 4.0;
+///     if config.appearance.is_dark() {
+///         t.colors.background = Rgba::hex(0x0B1020);
+///     }
+/// });
+/// Prism::set_custom_language(cx, Some(brand));
+/// ```
+#[derive(Clone)]
+pub struct CustomLanguage {
+    name: SharedString,
+    base: VisualLanguage,
+    tweak: TokenTweak,
+}
+
+impl CustomLanguage {
+    pub fn new(
+        name: impl Into<SharedString>,
+        base: VisualLanguage,
+        tweak: impl Fn(&ThemeConfig, &mut Tokens) + 'static,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            base,
+            tweak: Rc::new(tweak),
+        }
+    }
+
+    pub fn name(&self) -> &SharedString {
+        &self.name
+    }
+
+    pub fn base(&self) -> VisualLanguage {
+        self.base
+    }
+}
+
+impl std::fmt::Debug for CustomLanguage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CustomLanguage")
+            .field("name", &self.name)
+            .field("base", &self.base)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The global PRISM state. Read it with [`ActivePrism::prism`].
 #[derive(Clone, Debug)]
 pub struct Prism {
     settings: PrismSettings,
+    custom: Option<CustomLanguage>,
     system_appearance: Appearance,
     detected: Capabilities,
     caps: Capabilities,
@@ -122,10 +182,14 @@ fn appearance_of(appearance: WindowAppearance) -> Appearance {
 
 impl Prism {
     fn compute(
-        settings: PrismSettings,
+        mut settings: PrismSettings,
+        custom: Option<CustomLanguage>,
         system_appearance: Appearance,
         detected: Capabilities,
     ) -> Self {
+        if let Some(custom) = &custom {
+            settings.language = custom.base;
+        }
         let sys = detected.accessibility;
         let a11y = AccessibilityPreferences {
             reduce_transparency: settings
@@ -152,12 +216,17 @@ impl Prism {
             },
             text_size: settings.text_size.clamp(9.0, 26.0),
         };
+        let mut tokens = Tokens::resolve(&config);
+        if let Some(custom) = &custom {
+            (custom.tweak)(&config, &mut tokens);
+        }
         Self {
             settings,
+            custom,
             system_appearance,
             detected,
             caps,
-            tokens: Tokens::resolve(&config),
+            tokens,
             motion: MotionScheme::new(settings.language, a11y.reduce_motion),
         }
     }
@@ -166,6 +235,7 @@ impl Prism {
     pub fn init(settings: PrismSettings, cx: &mut App) {
         let prism = Self::compute(
             settings,
+            None,
             appearance_of(cx.window_appearance()),
             Capabilities::detect(),
         );
@@ -184,12 +254,38 @@ impl Prism {
         let current = cx.prism();
         let next = Self::compute(
             settings,
+            current.custom.clone(),
             current.system_appearance,
             current.detected.clone(),
         );
         cx.set_global(next);
         Self::sync_kit_theme(cx);
         cx.refresh_windows();
+    }
+
+    /// Installs (or, with `None`, removes) an application-defined visual
+    /// language. Its base language replaces `settings.language`; selecting
+    /// a built-in language afterwards requires removing it first.
+    pub fn set_custom_language(cx: &mut App, custom: Option<CustomLanguage>) {
+        let current = cx.prism();
+        let mut settings = current.settings;
+        if let Some(c) = &custom {
+            settings.language = c.base;
+        }
+        let next = Self::compute(
+            settings,
+            custom,
+            current.system_appearance,
+            current.detected.clone(),
+        );
+        cx.set_global(next);
+        Self::sync_kit_theme(cx);
+        cx.refresh_windows();
+    }
+
+    /// The installed application-defined language, if any.
+    pub fn custom_language(&self) -> Option<&CustomLanguage> {
+        self.custom.as_ref()
     }
 
     /// Re-reads system appearance and accessibility preferences. Call from
@@ -202,7 +298,12 @@ impl Prism {
         if current.system_appearance == appearance && current.detected == detected {
             return;
         }
-        let next = Self::compute(current.settings, appearance, detected);
+        let next = Self::compute(
+            current.settings,
+            current.custom.clone(),
+            appearance,
+            detected,
+        );
         cx.set_global(next);
         Self::sync_kit_theme(cx);
         cx.refresh_windows();
@@ -232,7 +333,12 @@ impl Prism {
                         || current.detected.accent_color != detected.accent_color
                     {
                         let appearance = appearance_of(cx.window_appearance());
-                        let next = Self::compute(current.settings, appearance, detected);
+                        let next = Self::compute(
+                            current.settings,
+                            current.custom.clone(),
+                            appearance,
+                            detected,
+                        );
                         cx.set_global(next);
                         Self::sync_kit_theme(cx);
                         cx.refresh_windows();
