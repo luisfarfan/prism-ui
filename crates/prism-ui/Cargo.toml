@@ -6,13 +6,17 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 readme = "README.md"
 keywords = ["gpui", "ui", "design-system", "macos", "liquid-glass"]
 categories = ["gui"]
 
+[features]
+default = ["gpui-pre"]
+gpui-pre = ["gpui-kit/gpui-pre", "prism-platform/gpui-pre", "prism-materials/gpui-pre", "prism-components/gpui-pre"]
+gpui-fast = ["gpui-kit/gpui-fast", "prism-platform/gpui-fast", "prism-materials/gpui-fast", "prism-components/gpui-fast"]
+
 [dependencies]
-gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+gpui-kit = { workspace = true, features = ["component", "assets", "x11"] }
 prism-tokens.workspace = true
 prism-motion.workspace = true
 prism-materials.workspace = true

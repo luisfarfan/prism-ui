@@ -11,11 +11,16 @@ publish = false
 name = "prism-gallery"
 path = "src/main.rs"
 
+[features]
+default = ["gpui-pre"]
+gpui-pre = ["gpui-kit/gpui-pre", "prism-ui/gpui-pre"]
+gpui-fast = ["gpui-kit/gpui-fast", "prism-ui/gpui-fast"]
+
 [dependencies]
 prism-ui.workspace = true
 # Direct dependency only so GPUI's derive/action macros resolve their paths;
 # every widget in the Gallery comes from PRISM.
-gpui-kit = { workspace = true, default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+gpui-kit = { workspace = true, features = ["component", "assets", "x11"] }
 anyhow.workspace = true
 
 [lints]
