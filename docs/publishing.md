@@ -17,8 +17,9 @@ crate against dependencies that already exist on crates.io:
 `prism-gallery` and `prism-lab` are `publish = false`.
 
 ## What CI verifies
-- `cargo package` + `cargo publish --dry-run` for `prism-tokens` (the only
-  leaf whose dependencies are all on crates.io today).
+- `cargo package` + `cargo publish --dry-run` for the crates whose
+  dependencies are all on crates.io today (`prism-tokens`; `prism-platform`
+  also packages locally).
 - `cargo package --list` for every publishable crate (manifest, readme,
   license and included files are valid).
 - `cargo-semver-checks` for `prism-tokens` and `prism-motion` against `main`.

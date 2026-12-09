@@ -5,8 +5,9 @@
 ## Context
 "Glass" can mean three different things and PRISM must never blur them:
 
-1. **Native Glass** — the OS draws it (`NSGlassEffectView`,
-   `NSVisualEffectView`). Only this may be called Liquid Glass.
+1. **Native Glass** — the OS draws it: `NSGlassEffectView` (macOS 26+,
+   the only thing PRISM calls Liquid Glass, `Realization::NativeGlass`) or
+   `NSVisualEffectView` vibrancy (native, but not Liquid Glass).
 2. **Rendered Glass** — the GPU renderer samples already-drawn app content
    behind a shape and blurs/refracts it (what Bezel and Sailry do).
 3. **Portable** — a translucent token fill with an edge highlight.
@@ -50,7 +51,7 @@ GPUI". Forking is forbidden (ADR 0001).
   beneath them (evidence: `docs/evidence/0.2/gallery-refraction-fast-*`).
   Each composed surface costs one native layer plus one GPUI surface; the
   lab measures the memory and CPU cost (`docs/benchmarks-0.2.md`).
-- gpui-pre: unchanged behaviour, still certified; floating glass is
+- gpui-pre: unchanged behaviour (certified in 0.1; the 0.2 lifecycle re-run is pending); floating glass is
   emulated and labelled.
 - Composed surfaces do not need corner masks, so rounded glass works over
   gradients and images on gpui-fast.

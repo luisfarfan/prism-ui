@@ -39,7 +39,7 @@ steady window); memory is resident size and physical footprint at the end;
 GPU % is system-wide `IOAccelerator` utilisation sampled every 200 ms
 (includes the rest of the desktop, so compare variants, not absolutes).
 Runs are interleaved (run 1 of every variant, then run 2…) so drift and
-background noise spread across variants. Tables show the median of 5 runs
+background noise spread across variants. Tables show the median of the completed runs (3–5 per cell; see below)
 and the spread (max − min). Startup run 1 is the coldest launch available
 without purging the OS cache (which needs root).
 
@@ -58,7 +58,9 @@ renderer-level reference, not a like-for-like product comparison.
 
 **Run completeness.** 5 runs were requested. In runs 4–5, 53 processes timed
 out for *every* variant alike because the display went to sleep (no vsync,
-no frame). Each value below is the median of the 4–5 completed runs; the
+no frame). Each value below is the median of the 3–5 completed runs (the `glass`
+scenario, for every variant, and Bezel `animation` have only 3, so treat the
+glass row, including its memory figure, as indicative); the
 harness now keeps the display awake. Billed energy proved unusable over
 5-second windows (macOS updates it lazily) and is not used for any
 conclusion.
@@ -67,7 +69,9 @@ conclusion.
 
 `work` = CPU time per frame (render → end of paint); presented frame rate
 was vsync-bound (interval p50 8.33 ms) for every variant in every scenario
-except Bezel's `scroll` and `resize`.
+except `resize` (6.6–7.1 ms for Kit and PRISM: the window is resized every
+frame, so presentation is driven by resize events, not vsync) and Bezel's
+`scroll`.
 
 | Scenario | metric | A Kit/pre | B Kit/fast | C Bezel | D PRISM/pre | E PRISM/fast |
 |---|---|---|---|---|---|---|
@@ -85,21 +89,21 @@ except Bezel's `scroll` and `resize`.
 | steady state, all scenarios | interval p99 | 8.8–13.1 | 8.8–12.7 | 8.6–63.5 | 8.4–12.6 | 8.9–12.5 |
 
 Startup first frame (median of runs, ms): A 211, B 135, C 340, D 130,
-E 133; spread across runs is ±90–210 ms (cold vs warm caches dominate), so
-startup does not separate the GPUI backends. PRISM on either backend
+E 133; spread across runs is ±90–210 ms and does not follow cold/warm order (run 1
+was often the fastest), so startup does not separate the GPUI backends. PRISM on either backend
 starts no slower than Kit alone.
 
 ## What the evidence says
 
 1. **Neither backend changes the presented frame rate here.** Every Kit and
-   PRISM scenario holds 120 Hz (interval p50 8.33 ms; p99 at most one
-   missed vsync).
+   PRISM scenario except `resize` holds 120 Hz (interval p50 8.33 ms;
+   median p99 at most one missed vsync).
 2. **gpui-fast lowers frame work where layout dominates:** dashboard
    −13–18 %, non-virtualized scroll −21–30 %, and much smaller worst cases
    in the 10k table (max 3.0–3.7 ms vs 7.6–11.0 ms). It is **slower** for
    many small animated elements (+31–35 % work in `animation`) and neutral for
    virtualized list, tree, logs and editor.
-3. **PRISM's own cost** over plain Kit is 0.1–0.5 ms per frame in widget-heavy
+3. **PRISM's own cost** over plain Kit is up to 0.5 ms per frame in widget-heavy
    scenes (dashboard, tree) and up to 3.4 ms in the 400-card scroll page
    (PRISM `Stat` cards are richer than the Kit-stack cards), never enough
    to miss a frame. Idle CPU and memory match Kit.

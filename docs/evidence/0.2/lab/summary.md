@@ -1,6 +1,6 @@
 # PRISM Lab results
 
-> Run of 2026-12-09: 5 runs requested; 53 of 285 processes in runs 4–5 timed out for every variant alike (the display went to sleep, so no frame was presented; `scripts/lab.py` now holds `caffeinate -d`). Each cell is the median of the 4–5 completed runs.
+> Run of 2026-12-09: 5 runs requested; 53 of 285 processes in runs 4–5 timed out for every variant alike (the display went to sleep, so no frame was presented; `scripts/lab.py` now holds `caffeinate -d`). Each cell is the median of the completed runs: 4–5 for most cells, 3 for `glass` (every variant) and Bezel `animation`.
 
 Host: macOS-27.2.1-arm64-arm-64bit-Mach-O · arm64 · runs requested per variant: 5 · warm-up 120 frames, measured 600 frames.
 

@@ -434,7 +434,7 @@ fn strategy_panel(strategy: Strategy, cx: &Context<Gallery>) -> AnyElement {
             true,
             match strategy {
                 Strategy::NativeGlass => {
-                    "NSGlassEffectView / NSVisualEffectView through public AppKit API.".to_string()
+                    "NSGlassEffectView (Liquid Glass, macOS 26+) or NSVisualEffectView vibrancy (native, not Liquid Glass), through public AppKit API.".to_string()
                 }
                 _ => "GPUI-painted translucent or solid fill; runs everywhere.".to_string(),
             },

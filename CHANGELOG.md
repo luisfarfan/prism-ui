@@ -23,7 +23,8 @@ break the API.
 - `scroll_scope`: native surfaces inside a scroll container forward wheel
   events without passing a `ScrollHandle` to each surface.
 - Live system preferences: Reduce Transparency, Reduce Motion, Increase
-  Contrast and accent changes apply while the app is in the background.
+  Contrast and accent are re-read every 500 ms, also in the background
+  (live toggle not yet verified, see limitations.md).
 - `CustomLanguage` + `Prism::set_custom_language`: application-defined
   visual languages on top of a built-in one.
 - `ProcessSample` (RSS, footprint, CPU time, billed energy).
@@ -35,9 +36,9 @@ break the API.
 ### Changed
 - Material Expressive derives its roles from Material 3 HCT
   (`gpui-kit-material-color`, 2025 spec) instead of OKLCH (ADR 0013).
-- CI: actions pinned to commit SHAs with an explicit toolchain; both
-  backends on macOS, Windows and Ubuntu; cargo-deny, package dry-run,
-  semver checks, lab smoke run.
+- CI (configured, not yet observed passing): actions pinned to commit SHAs
+  with an explicit toolchain; both backends on macOS, Windows and Ubuntu;
+  cargo-deny, package dry-run, semver checks, lab smoke run.
 - `Surface::scroll_passthrough` is no longer needed inside `scroll_scope`.
 
 ## [0.1.0] - 2026-12-08

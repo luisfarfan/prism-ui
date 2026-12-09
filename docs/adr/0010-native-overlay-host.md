@@ -38,8 +38,10 @@ background. Nothing has to be forked or patched.
   are real Liquid Glass over app content on macOS 26+ (vibrancy before).
 - GPUI Kit's own in-window popups (inside its Select, DatePicker, context
   menus, Dialog) are unchanged and stay emulated; 0003 still governs them.
-- Text input, IME and the accessibility tree work because the overlay is an
-  ordinary GPUI window with its own AccessKit adapter.
+- Text input, IME and the accessibility tree are expected to work because
+  the overlay is an ordinary GPUI window with its own AccessKit adapter;
+  text input is shown in the popover capture, IME and the AX tree are not
+  yet verified.
 - Elsewhere (Windows/Linux) `overlay_windows` is false and the same surface
   resolves to the emulated translucent fill, labelled.
 

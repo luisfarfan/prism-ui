@@ -18,6 +18,8 @@ PRISM's so they stay consistent across languages, and PRISM's WCAG floors
 are applied on top. The other three languages keep OKLCH.
 
 ## Consequences
-- Material Expressive now matches what Android/Material web derive from the
-  same seed (test `material_expressive_uses_material_hct_roles`).
+- Material Expressive's surface, primary and on-primary roles match
+  `gpui-kit-material-color` for the same seed (test
+  `material_expressive_uses_material_hct_roles`); the remaining roles follow
+  the same scheme but are not individually asserted.
 - One small, pure-Rust dependency, pinned exactly.
