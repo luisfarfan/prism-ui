@@ -5,6 +5,7 @@ Status of the 13 limitations recorded for 0.1, after 0.2. Each one is
 problem remains in some configuration; PRISM reduces it and says so) or
 **UPSTREAM BLOCKED** (needs a change in GPUI, GPUI Kit or the OS that PRISM
 may not fork). Nothing is marked resolved on a theoretical fix.
+**DEFERRED** marks a platform deliberately left out of scope for now.
 
 Evidence paths are under `docs/evidence/0.2/` unless noted.
 
@@ -14,7 +15,7 @@ Evidence paths are under `docs/evidence/0.2/` unless noted.
 | 2 | Glass refracts only what is behind the window | **RESOLVED on gpui-fast**; **UPSTREAM BLOCKED** on gpui-pre and for shader-rendered glass |
 | 3 | Rounded native hole needs a solid backing | **RESOLVED** on gpui-fast and in overlay windows; **MITIGATED** on gpui-pre |
 | 4 | macOS < 26 not run | **MITIGATED** |
-| 5 | Windows and Linux not run | **MITIGATED** |
+| 5 | Windows and Linux not run | **DEFERRED** (out of scope for now, by decision) |
 | 6 | VoiceOver not verified end to end | **MITIGATED** (macOS accessibility tree verified live; spoken VoiceOver pass not run) |
 | 7 | Kit widgets less language-specific | **MITIGATED** |
 | 8 | Material Expressive uses OKLCH, not HCT | **RESOLVED** |
@@ -70,10 +71,10 @@ detection and unit-tested; CI is configured to run `native_lifecycle` on a
 macos-15 runner for both backends but has not been observed passing yet. No
 visual certification on a pre-26 machine.
 
-### 5. Windows and Linux — MITIGATED
-CI is configured to build, lint and test both backends on Windows and
-Ubuntu; it has not been observed passing yet. Nothing is visually certified
-there; accessibility
+### 5. Windows and Linux — DEFERRED
+Out of scope for now by decision: Windows and Linux are not built or tested,
+locally or in CI, until they are prioritised. The code paths exist (Mica,
+KDE blur, emulated overlays, Lucide icons) but none has run. Accessibility
 preferences and accent color are not detected there (apps can set them via
 `PrismSettings`).
 

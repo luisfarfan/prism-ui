@@ -35,9 +35,9 @@ break the API.
 ### Changed
 - Material Expressive derives its roles from Material 3 HCT
   (`gpui-kit-material-color`, 2025 spec) instead of OKLCH (ADR 0013).
-- CI (configured, not yet observed passing): actions pinned to commit SHAs
-  with an explicit toolchain; both backends on macOS, Windows and Ubuntu;
-  cargo-deny, package dry-run, semver checks, lab smoke run.
+- CI: actions pinned to commit SHAs with an explicit toolchain; both
+  backends on macOS (Windows and Linux deferred); cargo-deny, package
+  dry-run, semver checks, lab smoke run.
 - `Surface::scroll_passthrough` is no longer needed inside `scroll_scope`.
 
 ### Fixed

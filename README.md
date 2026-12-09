@@ -11,7 +11,7 @@ Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridg
 ![Status](https://img.shields.io/badge/status-0.2.0%20pre--release-blueviolet)
 ![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
 ![macOS](https://img.shields.io/badge/macOS-verified-success?logo=apple)
-![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-CI%20only-lightgrey)
+![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-deferred-lightgrey)
 
 <img src="docs/evidence/gallery-materials-liquid-glass-dark.png" alt="PRISM Gallery: native Liquid Glass sidebar and card refracting the desktop" width="100%">
 
@@ -51,7 +51,7 @@ A native Storybook built only from PRISM's public API: catalog, playgrounds, dia
 | **Buttons** | **Overlays** |
 | ![Buttons](docs/evidence/gallery-buttons-liquid-glass-light.png) | ![Overlays](docs/evidence/gallery-overlays-liquid-glass-light.png) |
 
-> **Status: 0.2.0, pre-release (not published).** Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are built and tested in CI only, never visually certified. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
+> **Status: 0.2.0, pre-release (not published).** Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are deferred for now: not built or tested. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
 
 ## Quick start
 
