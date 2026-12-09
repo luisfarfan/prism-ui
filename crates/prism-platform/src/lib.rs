@@ -22,6 +22,7 @@ mod caps;
 mod composition;
 #[cfg(target_os = "macos")]
 mod macos;
+mod process;
 mod window;
 
 pub use backdrop::{BackdropKind, GlassStyle, NativeBackdrop, VibrancyMaterial};
@@ -31,4 +32,5 @@ pub use caps::{
 };
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
 pub use composition::CompositedBackdrop;
+pub use process::ProcessSample;
 pub use window::{attach_child_window, detach_child_window};

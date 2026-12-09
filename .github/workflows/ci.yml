@@ -64,10 +64,14 @@ jobs:
       - name: Select backend
         shell: bash
         run: |
+          # Workspace-wide commands name every crate's feature; single
+          # package (-p) commands can only name that package's own features.
           if [ "${{ matrix.backend }}" = "gpui-fast" ]; then
             echo "BACKEND_ARGS=--no-default-features --features $FAST" >> "$GITHUB_ENV"
+            echo "PKG_BACKEND_ARGS=--no-default-features --features gpui-fast" >> "$GITHUB_ENV"
           else
             echo "BACKEND_ARGS=" >> "$GITHUB_ENV"
+            echo "PKG_BACKEND_ARGS=" >> "$GITHUB_ENV"
           fi
       - name: Build
         shell: bash
@@ -84,11 +88,21 @@ jobs:
         shell: bash
         # Hosted runners have a WindowServer session; native glass needs
         # macOS 26+, so on macos-15 this certifies the vibrancy path.
-        run: cargo test -p prism-components --test native_lifecycle $BACKEND_ARGS
-      - name: Lab smoke run (headless-safe scenarios)
+        run: cargo test -p prism-components --test native_lifecycle $PKG_BACKEND_ARGS
+      - name: Lab smoke run (real window, every scenario, both stacks)
         if: runner.os == 'macOS'
         shell: bash
-        run: cargo run --release -p prism-lab $BACKEND_ARGS -- --smoke --out target/lab-smoke.json
+        # Proves the lab runs on CI; hosted runners are too noisy for the
+        # numbers to mean anything. Reference numbers: docs/benchmarks-0.2.md.
+        run: |
+          cargo build --release -p prism-lab $PKG_BACKEND_ARGS
+          BIN=target/release/prism-lab
+          for stack in kit prism; do
+            for s in $($BIN --list | awk '{print $1}'); do
+              $BIN --scenario "$s" --stack "$stack" --smoke --out target/lab-smoke.json
+            done
+          done
+          test "$(wc -l < target/lab-smoke.json)" -eq 24
       - name: Upload visual diffs and lab output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
