@@ -139,6 +139,19 @@ glass. The detection code is shared by both backends; the live toggle was
 recorded on gpui-fast only.
 
 ## New in 0.3
+- **A surface that cannot be removed stays counted.** If removing a
+  composition surface fails, it remains in
+  `CompositionStats::pending_release` and is retried on a bounded backoff
+  (6 attempts, 50 ms doubling). Past the bound no timer retries; the next
+  flush (any drop or layer change) tries again. Nothing in the lab, the
+  lifecycle tests or the Gallery has ever produced such a failure, so the
+  retry path is covered by unit tests of the ledger, not by a real window.
+- **Hosted macOS runners are noisy for GPU memory.** `native_stress` bounds
+  IOSurface + IOAccelerator memory after teardown; on a shared GitHub runner
+  the driver moves memory between those categories (IOSurface 10 → 5.8 MB
+  while IOAccelerator 21 → 44 MB), so that one check can fail with the
+  composition books clean (`pending_release: 0`). It passed on the same code
+  on the other runs and locally.
 - **Stacked composited glass has a layer per overlap depth.** Overlapping
   floating glass gets one shared GPUI surface (three full-window
   drawables) per stacking depth, not per material. Deep stacks still cost

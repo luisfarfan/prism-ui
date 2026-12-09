@@ -50,3 +50,31 @@ description: Build or modify a Rust GPUI desktop app's UI with the PRISM UI desi
    PRISM (see the `prism-component` skill) or ask the user.
 10. **Verify**: run the app; for tests use `gpui-kit/test-support` and the
    pattern in `crates/prism-components/tests/ui.rs`.
+
+## Adopting PRISM in an existing GPUI Kit app
+
+Follow `docs/guides/adopting-in-kit-apps.md` step by step; each step ships
+alone. The decisions to make, in order:
+
+1. **Backend**: keep the app's current one. New app: `gpui-pre` (default).
+   Choose `gpui-fast` only for glass that must refract scrolling in-window
+   content and when its extra memory per composited layer is acceptable
+   (`docs/benchmarks-0.3.md`). Never enable both. Both are tested in CI.
+2. **Dependencies**: `prism-ui = "0.3"` plus a direct `gpui-kit = "=0.13.0"`
+   with the same backend feature.
+3. **Init**: replace `gpui_kit::init(cx)` with `prism_ui::init(settings, cx)`
+   (new apps: `prism_ui::run`).
+4. **Theming**: set `PrismSettings` (language, `color_mode`, `brand`,
+   `density`) once; persist it (`VisualLanguage::slug()/from_slug()`);
+   change it at runtime with `Prism::update`.
+5. **Policy**: `PerformancePolicy::Balanced` unless the app is low-end or
+   battery-sensitive (`Performance`) or a showcase (`VisualFidelity`).
+6. **Materials**: native glass on chrome only; never AppKit directly.
+7. **Components**: use PRISM's; a missing one is added to PRISM, never copied
+   into the app and restyled.
+8. **Gates**: fmt, clippy `-D warnings`, tests, no literal colors/radii/sizes
+   in views, and (gpui-fast) `diagnostics::composition()` back to zero after
+   windows with glass close.
+
+Do not edit the consuming app's own repository from a PRISM task: change
+PRISM here, release it, then adopt the released version in the app.

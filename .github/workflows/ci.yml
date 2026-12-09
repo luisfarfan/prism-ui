@@ -170,12 +170,10 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Package publishable crates (dry run)
-        # Leaf crates only: dependents cannot be verified until their
-        # dependencies exist on crates.io. See docs/publishing.md.
-        run: |
-          cargo package -p prism-tokens --allow-dirty
-          cargo publish -p prism-tokens --dry-run --allow-dirty
+      - name: Package and verify every publishable crate (dry run)
+        # cargo orders the workspace by dependency and builds each crate
+        # against its unpublished siblings. See docs/publishing.md.
+        run: cargo publish --workspace --dry-run --allow-dirty
       - name: List contents of every publishable crate
         run: |
           for c in prism-tokens prism-motion prism-platform prism-materials prism-components prism-ui; do

@@ -4,7 +4,8 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
-## [Unreleased] - 0.3.0 (not released) — Performance First
+## [0.3.0] - 2026-12-09 — Performance First
+First published release; it includes everything developed as 0.2 (below).
 ### Added
 - `PerformancePolicy` (`Balanced` default, `Performance`, `VisualFidelity`)
   in `PrismSettings::performance_policy`, with a per-window native glass
@@ -63,13 +64,25 @@ break the API.
 - `scripts/__pycache__` is no longer tracked.
 - Stacked composited glass covered popovers, menus and tooltips.
 - A release scheduled while the window was busy was lost; it now retries.
+- A composition surface whose removal failed was forgotten: it left the
+  books while still in the window. It now stays in
+  `CompositionStats::pending_release` until it is effectively released
+  (removed, or gone from the window's tree), including unused layers and a
+  window whose composition is momentarily unavailable. Retries use a bounded
+  backoff (6 attempts); past the bound no timer retries, the surface stays
+  counted and the next flush tries again.
+- `scripts/perf_gate.py --strict` passed when the run lacked scenarios,
+  backends (idle, glass-churn release) or metrics the reference had. A
+  missing case, an empty reference metric or a run that evaluated nothing
+  now fails under `--strict`; without it the gaps are listed as
+  `not measured`. Covered by `scripts/test_perf_gate.py`, run in CI.
 - A failed layer move left a surface painting on the wrong layer for a
   frame; the frame is abandoned and redrawn.
 - The lab sampled `caffeinate`'s footprint instead of the lab's.
 - `native_lifecycle` and `native_stress` fail after 180 s instead of
   hanging when the window gets no frames (display asleep).
 
-## [0.2.0] - not released (folded into 0.3.0)
+## [0.2.0] - never published separately (shipped in 0.3.0)
 ### Added
 - Backend features: every GPUI-facing crate exposes `gpui-pre` (default)
   and `gpui-fast`, mutually exclusive (ADR 0012); `Backend::current()`.

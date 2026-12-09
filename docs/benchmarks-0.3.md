@@ -70,7 +70,7 @@ runs.
 | PRISM CPU overhead ≤ 10 % vs Kit | 9 of 11 non-glass scenarios have a CPU ms/frame ratio ≤ 1.10 on both backends. Over 1.10: tree on gpui-pre (1.12) and editor on gpui-fast (1.16). Scroll is 1.07 on gpui-pre and 1.10 on gpui-fast | **Met in 9 of 11**; 2 exceptions documented |
 | Glass footprint −50 % vs 0.2 | Overhead over Kit on gpui-fast: 6 glass **−83 %** (387 → 64 MB), app **−62 %**, 1 glass **−44 %**, glass-stack **0 %** | **Met for glass and app**; not for stacks or one glass |
 | 0 orphans, 0 leaks | `native_stress`: everything released in 5–9 ms on gpui-fast; IOSurfaces back below their warm-up level. glass-churn in the lab: released in 9–18 ms; footprint 1 s later is 206 MB (0.2: 563 MB, never released) | **Met** |
-| Non-blocking perf gates | CI job `perf`; `perf_gate.py --strict --min-runs 3` passes on this run | **Met** |
+| Non-blocking perf gates | CI job `perf`; `perf_gate.py --strict --min-runs 3` passes on this run. `--strict` also fails on any scenario, backend or metric the run lacks (`scripts/test_perf_gate.py`), so a partial run cannot pass | **Met** |
 
 ### Native glass on gpui-fast
 
