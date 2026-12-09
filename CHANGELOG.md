@@ -4,7 +4,72 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
-## [Unreleased] - 0.2.0 (not released)
+## [Unreleased] - 0.3.0 (not released) — Performance First
+### Added
+- `PerformancePolicy` (`Balanced` default, `Performance`, `VisualFidelity`)
+  in `PrismSettings::performance_policy`, with a per-window native glass
+  budget (8 in Balanced) and reasons `RepetitiveContent`,
+  `PerformancePolicy`, `OverBudget` (ADR 0015).
+- `CompositionStats` / `diagnostics::composition()`: windows, materials,
+  shared layers and pending releases of the composition engine.
+- `diagnostics::set_detailed` (or `PRISM_DIAGNOSTICS`) for per-paint
+  rendered-state records; `diagnostics::forget_window`,
+  `native_materials_held`.
+- `NativeOverlay::error()`: why an overlay failed to open, and
+  `is_open()` no longer reports an overlay that never opened.
+- `prism_ui::open_window_with_options`.
+- `prism_platform::observe_system_changes` / `SystemObserver`,
+  `SystemConditions` (Low Power Mode, thermal state), `display_refresh_hz`;
+  `ProcessSample` gains wakeups and peak footprint.
+- `native_stress`: two windows, ~190 mounts and unmounts, Reduce
+  Transparency toggles, stacked glass and a window closed mid-run, checking
+  that every native surface is created and released.
+- Lab: benchmark categories (engine, design system, material, real app),
+  PRISM 0.2 baseline built from git, Kit-equivalent cards, glass-stack,
+  glass-churn (time to release), a real-application scenario, memory
+  breakdown from `footprint`, exact CPU ms/frame, missed vsyncs at 60 and
+  120 Hz, launch to first paint, footprint at release, +1 s and +3 s, run
+  conditions (window active, Low Power Mode, thermal state) recorded per
+  run, seeded random run order with cooldowns, unthrottled windows,
+  bootstrap confidence intervals on PRISM/Kit ratios, and provenance.
+- `scripts/perf_gate.py`: ratio-based performance gate against a frozen
+  reference (`docs/evidence/0.3/perf-reference.jsonl`), run in CI as a
+  non-blocking job.
+### Changed
+- `Text`, `Surface`, `Card`, `Stat` and the other stateless display
+  components render as plain elements instead of GPUI view elements:
+  PRISM's per-frame overhead over Kit on the 400-card scroll drops from
+  1.28× to 1.09× on gpui-fast and from 1.17× to 1.08× on gpui-pre
+  (ADR 0017). `Prism::ui_font`/`mono_font` no longer allocate.
+- The glass budget and diagnostics key surfaces by their global element
+  id, so equal local ids under different parents no longer collide; a
+  freed budget slot refreshes the window that was waiting for it.
+- gpui-fast composition: materials share GPUI surfaces by layer, all
+  below the window's overlay surface so popovers, menus and tooltips stay
+  on top; layer 0 paints into the overlay surface while nothing overlaps. The 6-glass scene's
+  footprint goes from 562 MB to 239 MB (overhead over Kit −83 %), the real app from 373 to 266 MB; stacked glass still needs one layer per depth (ADR 0014, docs/benchmarks-0.3.md).
+- Release of composited surfaces is scheduled on the executor when a
+  material drops, not on the next paint of another material.
+- System preferences are observed through notifications instead of a
+  500 ms poll (ADR 0016).
+- The diagnostics registry is a bounded map keyed per window. It writes
+  only on change, and does no per-paint work unless detailed mode is on.
+- The SF Symbols cache is an LRU of 512 entries that evicts one at a time
+  and frees the evicted image.
+### Fixed
+- Composited surfaces leaked until another `ComposedGlass` painted.
+- A failed `NativeOverlay` open, or a parent closing first, left the
+  handle reporting an open overlay.
+- `scripts/__pycache__` is no longer tracked.
+- Stacked composited glass covered popovers, menus and tooltips.
+- A release scheduled while the window was busy was lost; it now retries.
+- A failed layer move left a surface painting on the wrong layer for a
+  frame; the frame is abandoned and redrawn.
+- The lab sampled `caffeinate`'s footprint instead of the lab's.
+- `native_lifecycle` and `native_stress` fail after 180 s instead of
+  hanging when the window gets no frames (display asleep).
+
+## [0.2.0] - not released (folded into 0.3.0)
 ### Added
 - Backend features: every GPUI-facing crate exposes `gpui-pre` (default)
   and `gpui-fast`, mutually exclusive (ADR 0012); `Backend::current()`.

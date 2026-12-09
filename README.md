@@ -8,10 +8,10 @@ Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridg
 
 [![CI](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml)
 ![Rust](https://img.shields.io/badge/rust-1.100%2B-orange?logo=rust)
-![Status](https://img.shields.io/badge/status-0.2.0%20pre--release-blueviolet)
+![Status](https://img.shields.io/badge/status-0.3.0%20pre--release-blueviolet)
 ![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
 ![macOS](https://img.shields.io/badge/macOS-verified-success?logo=apple)
-![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-deferred-lightgrey)
+![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-CI%20only-lightgrey)
 
 <img src="docs/evidence/gallery-materials-liquid-glass-dark.png" alt="PRISM Gallery: native Liquid Glass sidebar and card refracting the desktop" width="100%">
 
@@ -23,6 +23,7 @@ Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridg
 
 ## Why PRISM
 
+- ⚡ **Performance first (0.3).** Composited glass shares GPUI surfaces (−83 % memory overhead on gpui-fast for six glass panels), resources are released as soon as a material drops, system preferences are observed instead of polled, stateless components render as plain elements (PRISM CPU overhead ≤ 10 % vs Kit in 9 of 11 scenarios), and a `PerformancePolicy` keeps native glass on chrome rather than on repeated content. See [Benchmarks 0.3](docs/benchmarks-0.3.md).
 - 🔮 **Liquid Glass over your own content (0.2).** Popovers, palettes and HUDs open as native child windows whose glass sees the app beneath them; on GPUI Fast, toolbars and cards refract content scrolling under them through window composition. Both backends (`gpui-pre`, `gpui-fast`) are supported by feature.
 - 🪟 **Honest materials.** You ask for *Glass*; the Adaptive Material Engine picks native Liquid Glass, native vibrancy, emulated translucency or solid, and tells you which one you got and why. Nothing emulated is ever labelled native.
 - 🎨 **Four visual languages, one API.** Liquid Glass, Material Expressive, Professional and Minimal are token sets. Switch at runtime; component state survives.
@@ -51,13 +52,13 @@ A native Storybook built only from PRISM's public API: catalog, playgrounds, dia
 | **Buttons** | **Overlays** |
 | ![Buttons](docs/evidence/gallery-buttons-liquid-glass-light.png) | ![Overlays](docs/evidence/gallery-overlays-liquid-glass-light.png) |
 
-> **Status: 0.2.0, pre-release (not published).** Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are deferred for now: not built or tested. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
+> **Status: 0.3.0, pre-release (not published).** Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are built and tested headless in CI only, never visually certified. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
 
 ## Quick start
 
 ```toml
 [dependencies]
-prism-ui = "0.2"   # or: { version = "0.2", default-features = false, features = ["gpui-fast"] }
+prism-ui = "0.3"   # or: { version = "0.3", default-features = false, features = ["gpui-fast"] }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] } # same backend as prism-ui; GPUI macros resolve this crate by name
 ```
 
@@ -120,7 +121,7 @@ theme inspector.
   [Materials](docs/guides/materials.md) · [Accessibility](docs/guides/accessibility.md)
 - [Platform matrix](docs/platform-matrix.md) · [Limitations](docs/limitations.md) ·
   [Liquid Glass spike](docs/spike-liquid-glass.md) · [Quality report](docs/quality-report.md) ·
-  [Benchmarks 0.2 (Pre vs Fast vs Bezel)](docs/benchmarks-0.2.md) · [Upstream proposals](docs/upstream) ·
+  [Benchmarks 0.3 (0.2 vs 0.3, Kit vs PRISM vs Bezel)](docs/benchmarks-0.3.md) · [Benchmarks 0.2](docs/benchmarks-0.2.md) · [Upstream proposals](docs/upstream) ·
   [Publishing](docs/publishing.md)
 - [ADRs](docs/adr/README.md) · [AGENTS.md](AGENTS.md) (rules for AI agents and contributors) ·
   [skills/](skills) (Claude Code / Codex skills)

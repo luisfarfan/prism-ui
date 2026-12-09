@@ -33,7 +33,17 @@ description: Build or modify a Rust GPUI desktop app's UI with the PRISM UI desi
    only on gpui-fast; on gpui-pre it is emulated with a reason. Wrap
    scrolling content that contains native surfaces in
    `scroll_scope(&handle, ..)`.
-   Check what actually rendered in `prism_ui::components::diagnostics`.
+   Check what actually rendered in `prism_ui::components::diagnostics`
+   (call `diagnostics::set_detailed(true)` in debug builds to record
+   per-paint state; it is off by default because it costs work per frame).
+   **Performance**: use native glass for chrome (navigation, sidebar,
+   floating toolbar, popovers), not for repeated content (cards, rows,
+   list items): use `Material::Translucent` or `Solid` there. The default
+   `PerformancePolicy::Balanced` already resolves inline glass cards to
+   translucent and caps native in-window glass at 8 per window; set
+   `PrismSettings::performance_policy(PerformancePolicy::Performance)` for
+   low-end or battery-sensitive apps. Do not build your own polling of
+   system preferences: PRISM observes them.
 8. **Custom brand language**: `Prism::set_custom_language(cx,
    Some(CustomLanguage::new(name, base, |config, tokens| ..)))`.
 9. **Missing component?** Do not build a look-alike in the app. Add it to

@@ -5,7 +5,6 @@ Status of the 13 limitations recorded for 0.1, after 0.2. Each one is
 problem remains in some configuration; PRISM reduces it and says so) or
 **UPSTREAM BLOCKED** (needs a change in GPUI, GPUI Kit or the OS that PRISM
 may not fork). Nothing is marked resolved on a theoretical fix.
-**DEFERRED** marks a platform deliberately left out of scope for now.
 
 Evidence paths are under `docs/evidence/0.2/` unless noted.
 
@@ -15,7 +14,7 @@ Evidence paths are under `docs/evidence/0.2/` unless noted.
 | 2 | Glass refracts only what is behind the window | **RESOLVED on gpui-fast**; **UPSTREAM BLOCKED** on gpui-pre and for shader-rendered glass |
 | 3 | Rounded native hole needs a solid backing | **RESOLVED** on gpui-fast and in overlay windows; **MITIGATED** on gpui-pre |
 | 4 | macOS < 26 not run | **MITIGATED** |
-| 5 | Windows and Linux not run | **DEFERRED** (out of scope for now, by decision) |
+| 5 | Windows and Linux not run | **MITIGATED** (CI builds and runs the headless tests on both backends; not visually certified) |
 | 6 | VoiceOver not verified end to end | **MITIGATED** (macOS accessibility tree verified live; spoken VoiceOver pass not run) |
 | 7 | Kit widgets less language-specific | **MITIGATED** |
 | 8 | Material Expressive uses OKLCH, not HCT | **RESOLVED** |
@@ -71,10 +70,11 @@ detection and unit-tested; CI is configured to run `native_lifecycle` on a
 macos-15 runner for both backends but has not been observed passing yet. No
 visual certification on a pre-26 machine.
 
-### 5. Windows and Linux — DEFERRED
-Out of scope for now by decision: Windows and Linux are not built or tested,
-locally or in CI, until they are prioritised. The code paths exist (Mica,
-KDE blur, emulated overlays, Lucide icons) but none has run. Accessibility
+### 5. Windows and Linux — MITIGATED
+CI builds, lints and runs the headless tests of both backends on
+windows-latest and ubuntu-24.04. Nothing is visually certified there: the
+code paths (Mica, KDE blur, emulated overlays, Lucide icons) have not been
+seen running. Accessibility
 preferences and accent color are not detected there (apps can set them via
 `PrismSettings`).
 
@@ -138,11 +138,29 @@ Gallery (gpui-fast) was in the background switched the glass card to
 glass. The detection code is shared by both backends; the live toggle was
 recorded on gpui-fast only.
 
+## New in 0.3
+- **Stacked composited glass has a layer per overlap depth.** Overlapping
+  floating glass gets one shared GPUI surface (three full-window
+  drawables) per stacking depth, not per material. Deep stacks still cost
+  memory per depth; Balanced caps native in-window glass at 8 per window
+  (ADR 0015).
+- **Composited glass is not supported inside deferred draws.** Popovers,
+  menus and tooltips drawn by GPUI's deferred pass paint on the overlay
+  surface, above every glass layer. Glass inside them resolves to its
+  fallback; use `NativeOverlay` for glass popovers.
+- **Stacking follows creation order.** Overlapping glass is ordered by
+  when each surface first mounted, not by its paint order in the tree.
+  Mount the glass that must be on top later, or keep them apart.
+- **Freed GPU memory returns lazily.** After glass is released, its
+  IOSurfaces go within a few frames, but the GPU driver keeps freed
+  memory as "owned, unmapped" footprint and returns it when the system
+  asks. `native_stress` checks IOSurfaces and mapped GPU memory, and
+  reports the driver's share separately.
+
 ## New in 0.2
 - **Composited glass costs memory on gpui-fast.** Each composited surface
   owns a native layer and a GPUI surface; see `docs/benchmarks-0.2.md`
   (scenario `glass`).
-- **Composited surfaces are released with their window.** Dropping a
-  `CompositedBackdrop` removes and hides its native view, but GPUI Fast
-  can only remove a composition surface through the `Window`, so the empty
-  surface lives until the window closes.
+- **Composited surfaces are released with their window.** *Resolved in
+  0.3:* shared surfaces are removed on the executor as soon as no material
+  uses them (ADR 0014); `native_stress` measures it (≈ 5–9 ms).

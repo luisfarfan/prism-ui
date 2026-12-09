@@ -12,6 +12,10 @@ Follow `AGENTS.md`. Steps:
 2. **Behavior**: wrap a `gpui_kit::base` behavior for anything interactive.
 3. **Builder**: `#[derive(IntoElement)] pub struct X { id: ElementId, … }` +
    `impl RenderOnce`. Callbacks `Rc<dyn Fn(.., &mut Window, &mut App)>`.
+   A stateless leaf rendered by the hundred (text, badges, cards) drops the
+   derive and uses `crate::lite::lite_element!(X)` instead (ADR 0017): no
+   view wrapper per instance. Only do that if it keeps no element state and
+   gives no stateful child a fixed id (ids are then scoped by the parent).
 4. **Styling**: tokens via `cx.prism()`; per-language composition via
    `match cx.prism().language()`. Animate with `animated_value`.
 5. **Accessibility**: role, `accessibility_label`, `aria_selected` /
@@ -25,8 +29,13 @@ Follow `AGENTS.md`. Steps:
 9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace` for
    **both backends** (default, and `--no-default-features --features` with
    every crate's `gpui-fast`, `CARGO_TARGET_DIR=target/fast`); on macOS also
-   `--test native_lifecycle` if you touched surfaces/materials. Native
+   `--test native_lifecycle` and `--test native_stress` if you touched
+   surfaces/materials. Native
    failures go through `diagnostics::report_native_error`, never `.ok()`.
+   Keep render paths allocation-light: no per-paint diagnostics writes (record through
+   `diagnostics::record_surface`, which writes only on change), no unbounded
+   caches, no timers or polling; release native resources on drop without
+   waiting for another element to render (ADR 0014, 0016).
    Performance-sensitive changes: compare with `scripts/lab.py`.
 10. **Evidence**: `scripts/capture-gallery.sh docs/evidence page:language:mode`
     for visible changes.

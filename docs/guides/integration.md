@@ -6,7 +6,7 @@ it; PRISM never depends on, or knows about, an application.
 ## 1. Dependencies
 ```toml
 [dependencies]
-prism-ui = "0.2"   # gpui-pre; for gpui-fast: default-features = false, features = ["gpui-fast"]
+prism-ui = "0.3"   # gpui-pre; for gpui-fast: default-features = false, features = ["gpui-fast"]
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }
 ```
 Existing GPUI Kit app? See [adopting-in-kit-apps.md](adopting-in-kit-apps.md).

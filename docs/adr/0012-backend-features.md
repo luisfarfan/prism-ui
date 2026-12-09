@@ -24,6 +24,6 @@ could not use PRISM at all.
 
 ## Consequences
 - Apps choose with
-  `prism-ui = { version = "0.2", default-features = false, features = ["gpui-fast"] }`.
-- CI builds, lints and tests both backends on macOS. Windows and Linux are
-  deferred and not in CI for now.
+  `prism-ui = { version = "0.3", default-features = false, features = ["gpui-fast"] }`.
+- CI builds, lints and tests both backends on macOS, Windows and Ubuntu
+  (headless tests only off macOS).

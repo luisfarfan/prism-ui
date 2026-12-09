@@ -10,11 +10,11 @@ uses, and pin Kit exactly like PRISM does.
 
 ```toml
 # gpui-pre (default)
-prism-ui = "0.2"
+prism-ui = "0.3"
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component"] }
 
 # gpui-fast
-prism-ui = { version = "0.2", default-features = false, features = ["gpui-fast"] }
+prism-ui = { version = "0.3", default-features = false, features = ["gpui-fast"] }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-fast", "component"] }
 ```
 

@@ -28,7 +28,7 @@ crate against dependencies that already exist on crates.io:
 ## Checklist before a real release
 - [ ] `CHANGELOG.md` section dated, version bumped in `[workspace.package]`
       and in the internal `[workspace.dependencies]` entries.
-- [ ] CI green on macOS for both backends (Windows and Linux deferred).
+- [ ] CI green on macOS, Windows and Ubuntu for both backends.
 - [ ] Publish in the order above, waiting for each crate to appear in the
       index before the next.
 - [ ] Tag `vX.Y.Z` on the merge commit.

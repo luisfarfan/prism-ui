@@ -2,9 +2,8 @@
 
 Legend: **Certified** = executed and verified on that platform in this repo.
 **Implemented** = code path exists and is unit-tested with simulated
-capabilities, but has not run on that platform. **Deferred** = out of
-scope for now: Windows and Linux are not built or tested, locally or in CI,
-until they are prioritised. Nothing below is claimed beyond its column.
+capabilities, but has not run on that platform. **CI only** = built and
+headless-tested in CI, never run interactively or visually certified. Nothing below is claimed beyond its column.
 
 Certification machine: macOS 27.2.1, Apple Silicon (aarch64), Rust 1.100.1,
 GPUI Kit 0.13.0 with gpui-pre 0.3.16 **and** gpui-fast 0.1.22, one 2×
@@ -13,7 +12,7 @@ row was certified on.
 
 | Capability | macOS 26+ (Apple Silicon) | macOS 11–15 | Windows 11 | Linux (Wayland/X11) |
 |---|---|---|---|---|
-| Gallery runs, all pages | **Certified** (27.2.1) | Implemented | Deferred | Deferred |
+| Gallery runs, all pages | **Certified** (27.2.1) | Implemented | Not run | Not run |
 | Native Liquid Glass (`NSGlassEffectView`) for anchored chrome | **Certified** | n/a (API absent) → vibrancy | n/a | n/a |
 | Native vibrancy (`NSVisualEffectView`) | **Certified** | Implemented | n/a | n/a |
 | Rounded native glass (corner radius + masks) | **Certified** | Implemented | n/a | n/a |
@@ -32,7 +31,7 @@ row was certified on.
 | System accent color | **Certified** | Implemented | Not detected → brand default | Not detected → brand default |
 | Four visual languages × light/dark (Material Expressive via Material 3 HCT) | **Certified** (goldens + screenshots) | same code | not recorded | not recorded |
 | SF Symbols (`Symbol`, optional, Lucide fallback) | **Certified** | Implemented (macOS 11+) | Lucide fallback | Lucide fallback |
-| Both GPUI backends build, lint and test | **Certified** locally; CI on macos-15 | CI (macos-15) | Deferred | Deferred |
+| Both GPUI backends build, lint and test | **Certified** locally; CI on macos-15 | CI (macos-15) | CI only | CI only |
 | Keyboard, focus, roles, accessible names (AccessKit metadata) | **Certified** in headless tests | same code | same code | same code |
 | VoiceOver end-to-end | AX tree, AXPress and AXValue verified live; spoken pass not run | — | — | — |
 | Pixel goldens | **Certified** (Metal offscreen) | — | not recorded | not recorded |
@@ -40,8 +39,8 @@ row was certified on.
 Cross-compilation from macOS: `prism-tokens` and `prism-motion` check for
 `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`. Crates depending on
 GPUI cannot be cross-checked locally (GPUI's build scripts need `llvm-rc` /
-Wayland system libraries). Windows and Linux CI jobs were removed from
-`.github/workflows/ci.yml` while those platforms are deferred; re-add them to
-the `test` matrix when they are prioritised.
+Wayland system libraries). Windows and Linux are covered by the native
+CI jobs in `.github/workflows/ci.yml` (build, clippy-clean code, headless
+tests on both backends).
 "Certified" rows that need SF Symbols, VoiceOver or overlay certification
 are only claimed where the evidence in `docs/evidence/0.2/` shows them.

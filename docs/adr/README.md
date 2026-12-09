@@ -15,3 +15,7 @@
 | [0011](0011-material-strategies-and-composited-glass.md) | Three material strategies; in-window glass via window composition (gpui-fast) | Accepted |
 | [0012](0012-backend-features.md) | GPUI backend selected by mutually exclusive features | Accepted |
 | [0013](0013-hct-for-material-expressive.md) | Material Expressive uses Material's HCT color | Accepted |
+| [0014](0014-shared-composition-layers.md) | Composited glass shares GPUI surfaces by layer; release is event-driven | Accepted |
+| [0015](0015-performance-policy.md) | Performance policy and per-window native glass budget | Accepted |
+| [0016](0016-event-driven-preferences-bounded-state.md) | Event-driven preferences; bounded diagnostics and caches | Accepted |
+| [0017](0017-lite-elements.md) | Stateless building blocks render as plain elements | Accepted |
