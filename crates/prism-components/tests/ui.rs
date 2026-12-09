@@ -1,5 +1,8 @@
 //! Behavior and accessibility tests: real PRISM components in headless GPUI
 //! test windows, driven by simulated clicks and keys.
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     App, AppContext, Context, Entity, Pixels, Render, Role, Size, TestAppContext, Window,
@@ -7,7 +10,7 @@ use gpui_kit::{
 };
 use prism_components::{
     ActivePrism, Button, Checkbox, Chip, Prism, PrismSettings, Radio, SegmentedControl, Switch,
-    Tabs, navigation::page_slots,
+    Tabs, confirm, navigation::page_slots,
 };
 use prism_tokens::{ColorMode, VisualLanguage};
 
@@ -371,4 +374,116 @@ fn chip_remove_is_a_labelled_button(cx: &mut TestAppContext) {
     })
     .unwrap();
     cx.update(|cx| assert!(state.read(cx).removed));
+}
+
+struct Blank;
+
+impl Render for Blank {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full()
+    }
+}
+
+/// Opens a `confirm` dialog in a fresh window; returns how often `on_confirm`
+/// ran so far.
+fn confirm_window(
+    cx: &mut TestAppContext,
+    destructive: bool,
+) -> (WindowHandle<Root>, Rc<Cell<usize>>) {
+    init(cx, VisualLanguage::Professional);
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let (handle, _) = open(cx, size(px(800.), px(600.)), |_, cx| cx.new(|_| Blank));
+    let confirmed = Rc::new(Cell::new(0));
+    let count = confirmed.clone();
+    cx.update_window(handle.into(), |_, window, cx| {
+        confirm(
+            window,
+            cx,
+            "Delete project?",
+            "This cannot be undone.",
+            "Delete",
+            destructive,
+            move |_, _| count.set(count.get() + 1),
+        );
+    })
+    .unwrap();
+    settle(cx, handle);
+    (handle, confirmed)
+}
+
+fn settle(cx: &mut TestAppContext, handle: WindowHandle<Root>) {
+    cx.run_until_parked();
+    for _ in 0..2 {
+        cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
+}
+
+fn dialog_open(cx: &mut TestAppContext, handle: WindowHandle<Root>) -> bool {
+    cx.update_window(handle.into(), |_, window, _| {
+        window.try_find("prism-confirm-ok").is_some()
+    })
+    .unwrap()
+}
+
+#[gpui_kit::test]
+fn confirm_dialog_renders_cancel_and_confirm_buttons(cx: &mut TestAppContext) {
+    for destructive in [true, false] {
+        let (handle, confirmed) = confirm_window(cx, destructive);
+        cx.update_window(handle.into(), |_, window, _| {
+            let ok = window.find("prism-confirm-ok");
+            assert_eq!(ok.role(), Some(Role::Button));
+            assert_eq!(ok.label(), Some("Delete"));
+            assert!(ok.bounds().size.width > px(0.));
+            let cancel = window.find("prism-confirm-cancel");
+            assert_eq!(cancel.role(), Some(Role::Button));
+            assert_eq!(cancel.label(), Some("Cancel"));
+            assert!(cancel.bounds().size.width > px(0.));
+        })
+        .unwrap();
+        assert_eq!(confirmed.get(), 0);
+    }
+}
+
+#[gpui_kit::test]
+fn confirm_button_runs_the_callback_once_and_closes(cx: &mut TestAppContext) {
+    let (handle, confirmed) = confirm_window(cx, true);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("prism-confirm-ok", cx)
+    })
+    .unwrap();
+    settle(cx, handle);
+    assert_eq!(confirmed.get(), 1);
+    assert!(!dialog_open(cx, handle), "confirming closes the dialog");
+}
+
+#[gpui_kit::test]
+fn cancel_button_and_escape_close_without_confirming(cx: &mut TestAppContext) {
+    let (handle, confirmed) = confirm_window(cx, false);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("prism-confirm-cancel", cx)
+    })
+    .unwrap();
+    settle(cx, handle);
+    assert!(!dialog_open(cx, handle), "Cancel closes the dialog");
+
+    let (handle, escaped) = confirm_window(cx, false);
+    assert!(dialog_open(cx, handle));
+    cx.update_window(handle.into(), |_, window, cx| window.press("escape", cx))
+        .unwrap();
+    settle(cx, handle);
+    assert!(!dialog_open(cx, handle), "Escape closes the dialog");
+    assert_eq!(confirmed.get() + escaped.get(), 0);
+}
+
+#[gpui_kit::test]
+fn enter_confirms_the_dialog(cx: &mut TestAppContext) {
+    let (handle, confirmed) = confirm_window(cx, false);
+    assert!(dialog_open(cx, handle));
+    cx.update_window(handle.into(), |_, window, cx| window.press("enter", cx))
+        .unwrap();
+    settle(cx, handle);
+    assert_eq!(confirmed.get(), 1);
+    assert!(!dialog_open(cx, handle), "Enter closes the dialog");
 }

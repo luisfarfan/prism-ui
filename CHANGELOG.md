@@ -4,6 +4,16 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
+## [Unreleased]
+### Fixed
+- `overlays::confirm` now shows its Cancel and confirm buttons. It opened a
+  plain Kit `Dialog`, which renders no buttons from `button_props` in
+  gpui-component 0.13, so the dialog could not be confirmed. The footer is
+  now built from PRISM `Button`s (ghost Cancel; primary, or destructive when
+  `destructive`). Clicking the confirm button or pressing Enter runs
+  `on_confirm` once and closes the dialog; Cancel and Escape close it without
+  running it. The signature is unchanged.
+
 ## [0.3.0] - 2026-12-09 — Performance First
 First published release; it includes everything developed as 0.2 (below).
 ### Added
