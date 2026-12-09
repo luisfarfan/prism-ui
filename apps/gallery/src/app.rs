@@ -39,6 +39,7 @@ pub enum Page {
     Materials,
     NativeOverlays,
     Refraction,
+    Playground,
     Diagnostics,
     Buttons,
     Selection,
@@ -67,6 +68,7 @@ impl Page {
                 Page::Materials,
                 Page::NativeOverlays,
                 Page::Refraction,
+                Page::Playground,
                 Page::Diagnostics,
             ],
         ),
@@ -109,6 +111,7 @@ impl Page {
             Page::Materials => "Materials",
             Page::NativeOverlays => "Native Overlays",
             Page::Refraction => "Refraction Lab",
+            Page::Playground => "Token Playground",
             Page::Diagnostics => "Diagnostics",
             Page::Buttons => "Buttons",
             Page::Selection => "Selection",
@@ -146,6 +149,7 @@ impl Page {
             Page::Materials => IconName::Layers,
             Page::NativeOverlays => IconName::PanelTop,
             Page::Refraction => IconName::Sparkles,
+            Page::Playground => IconName::SlidersHorizontal,
             Page::Diagnostics => IconName::Gauge,
             Page::Buttons => IconName::MousePointerClick,
             Page::Selection => IconName::SquareCheck,
@@ -177,6 +181,9 @@ pub struct Bench {
     pub last: Option<Instant>,
     pub target_frames: usize,
 }
+
+/// Overlay to open at startup (`--demo-overlay`), for evidence capture.
+pub static DEMO_OVERLAY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 pub struct Gallery {
     pub page: Page,
@@ -228,7 +235,24 @@ pub struct Gallery {
 }
 
 impl Gallery {
+    /// Opens `--demo-overlay` shortly after the first frame.
+    fn schedule_demo_overlay(window: &mut Window, cx: &mut Context<Self>) {
+        let Some(kind) = DEMO_OVERLAY.get() else {
+            return;
+        };
+        cx.spawn_in(window, async move |g, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(700))
+                .await;
+            let _ = g.update_in(cx, |g, window, cx| {
+                crate::pages::open_demo_overlay(kind, g, window, cx)
+            });
+        })
+        .detach();
+    }
+
     pub fn new(page: Page, bench: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::schedule_demo_overlay(window, cx);
         let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(60.));
         let base_size = cx.prism().settings().text_size;
         let text_size = cx.new(|_| {
@@ -454,7 +478,9 @@ impl Gallery {
                     .gap(px(8.))
                     .child(Icon::new(IconName::Diamond).size(18.).tone(Tone::Accent))
                     .child(Text::headline("PRISM"))
-                    .child(Badge::new("0.1").status(Status::Neutral)),
+                    .child(
+                        Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral),
+                    ),
             )
             .footer(
                 div()

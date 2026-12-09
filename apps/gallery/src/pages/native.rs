@@ -47,6 +47,123 @@ fn open(
     }
 }
 
+type Anchor = Bounds<prism_ui::gpui::Pixels>;
+
+fn open_popover(
+    g: &mut Gallery,
+    anchor: Anchor,
+    side: Side,
+    window: &mut Window,
+    cx: &mut Context<Gallery>,
+) {
+    let options = OverlayOptions::new(SurfaceRole::Popover, anchor, size(px(340.), px(190.)))
+        .side(side)
+        .title("Rename environment");
+    open(g, options, window, cx, |window, cx| {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("production-eu"));
+        cx.new(|_| PopoverContent { input }).into()
+    });
+}
+
+fn open_menu(
+    g: &mut Gallery,
+    anchor: Anchor,
+    side: Side,
+    window: &mut Window,
+    cx: &mut Context<Gallery>,
+) {
+    let options = OverlayOptions::new(SurfaceRole::Menu, anchor, size(px(220.), px(196.)))
+        .side(side)
+        .title("Actions");
+    let gallery = cx.entity().downgrade();
+    open(g, options, window, cx, move |_, cx| {
+        cx.new(|_| MenuContent { gallery }).into()
+    });
+}
+
+fn open_palette(g: &mut Gallery, window: &mut Window, cx: &mut Context<Gallery>) {
+    let options = OverlayOptions::new(
+        SurfaceRole::Popover,
+        Bounds::default(),
+        size(px(520.), px(380.)),
+    )
+    .side(Side::Center)
+    .title("Command palette");
+    let gallery = cx.entity().downgrade();
+    open(g, options, window, cx, move |window, cx| {
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Go to page…"));
+        cx.new(|cx| {
+            cx.observe(&query, |_, _, cx| cx.notify()).detach();
+            PaletteContent { gallery, query }
+        })
+        .into()
+    });
+}
+
+/// Opens the HUD; with `auto_close` it dismisses itself after that delay.
+fn open_hud(
+    g: &mut Gallery,
+    auto_close: Option<std::time::Duration>,
+    window: &mut Window,
+    cx: &mut Context<Gallery>,
+) {
+    let options = OverlayOptions::new(
+        SurfaceRole::Hud,
+        Bounds::default(),
+        size(px(220.), px(140.)),
+    )
+    .side(Side::Center);
+    open(g, options, window, cx, |_, cx| {
+        cx.new(|_| HudContent).into()
+    });
+    if let Some(delay) = auto_close {
+        cx.spawn(async move |g, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = g.update(cx, |g, cx| {
+                if let Some(o) = g.overlay.take() {
+                    o.close(cx);
+                }
+            });
+        })
+        .detach();
+    }
+}
+
+fn open_tooltip(
+    g: &mut Gallery,
+    anchor: Anchor,
+    side: Side,
+    window: &mut Window,
+    cx: &mut Context<Gallery>,
+) {
+    let options =
+        OverlayOptions::new(SurfaceRole::Tooltip, anchor, size(px(300.), px(34.))).side(side);
+    open(g, options, window, cx, |_, cx| {
+        cx.new(|_| TooltipContent).into()
+    });
+}
+
+/// Opens one overlay by name (`popover`, `menu`, `palette`, `hud`,
+/// `tooltip`) anchored at a fixed point of the window. Used by the
+/// `--demo-overlay` flag so evidence can be captured without input
+/// automation.
+pub fn open_demo_overlay(
+    kind: &str,
+    g: &mut Gallery,
+    window: &mut Window,
+    cx: &mut Context<Gallery>,
+) {
+    let anchor = Bounds::new(point(px(560.), px(330.)), size(px(1.), px(1.)));
+    match kind {
+        "popover" => open_popover(g, anchor, Side::Below, window, cx),
+        "menu" => open_menu(g, anchor, Side::Below, window, cx),
+        "palette" => open_palette(g, window, cx),
+        "hud" => open_hud(g, None, window, cx),
+        "tooltip" => open_tooltip(g, anchor, Side::Below, window, cx),
+        other => eprintln!("unknown --demo-overlay {other}; use popover|menu|palette|hud|tooltip"),
+    }
+}
+
 // ---------------------------------------------------------------- contents
 
 struct PopoverContent {
@@ -224,19 +341,7 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
                         .primary()
                         .on_click(cx.listener(|g, e: &ClickEvent, window, cx| {
                             let (anchor, side) = anchor_of(e);
-                            let options = OverlayOptions::new(
-                                SurfaceRole::Popover,
-                                anchor,
-                                size(px(340.), px(190.)),
-                            )
-                            .side(side)
-                            .title("Rename environment");
-                            open(g, options, window, cx, |window, cx| {
-                                let input = cx.new(|cx| {
-                                    InputState::new(window, cx).placeholder("production-eu")
-                                });
-                                cx.new(|_| PopoverContent { input }).into()
-                            });
+                            open_popover(g, anchor, side, window, cx);
                         })),
                 ),
                 r#"NativeOverlay::open(
@@ -255,17 +360,7 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
                         Button::new("open-native-menu", "Open menu").on_click(cx.listener(
                             |g, e: &ClickEvent, window, cx| {
                                 let (anchor, side) = anchor_of(e);
-                                let options = OverlayOptions::new(
-                                    SurfaceRole::Menu,
-                                    anchor,
-                                    size(px(220.), px(196.)),
-                                )
-                                .side(side)
-                                .title("Actions");
-                                let gallery = cx.entity().downgrade();
-                                open(g, options, window, cx, move |_, cx| {
-                                    cx.new(|_| MenuContent { gallery }).into()
-                                });
+                                open_menu(g, anchor, side, window, cx);
                             },
                         )),
                     )
@@ -278,25 +373,7 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
                 "Command palette",
                 "Centered over the window; type to filter pages, click to navigate.",
                 row().child(Button::new("open-native-palette", "Open palette").on_click(
-                    cx.listener(|g, _: &ClickEvent, window, cx| {
-                        let options = OverlayOptions::new(
-                            SurfaceRole::Popover,
-                            Bounds::default(),
-                            size(px(520.), px(380.)),
-                        )
-                        .side(Side::Center)
-                        .title("Command palette");
-                        let gallery = cx.entity().downgrade();
-                        open(g, options, window, cx, move |window, cx| {
-                            let query =
-                                cx.new(|cx| InputState::new(window, cx).placeholder("Go to page…"));
-                            cx.new(|cx| {
-                                cx.observe(&query, |_, _, cx| cx.notify()).detach();
-                                PaletteContent { gallery, query }
-                            })
-                            .into()
-                        });
-                    }),
+                    cx.listener(|g, _: &ClickEvent, window, cx| open_palette(g, window, cx)),
                 )),
                 r#"OverlayOptions::new(role, Bounds::default(), size).side(Side::Center)"#,
                 cx,
@@ -309,26 +386,12 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
                     .child(
                         Button::new("open-native-hud", "Show HUD").on_click(cx.listener(
                             |g, _: &ClickEvent, window, cx| {
-                                let options = OverlayOptions::new(
-                                    SurfaceRole::Hud,
-                                    Bounds::default(),
-                                    size(px(220.), px(140.)),
+                                open_hud(
+                                    g,
+                                    Some(std::time::Duration::from_millis(1500)),
+                                    window,
+                                    cx,
                                 )
-                                .side(Side::Center);
-                                open(g, options, window, cx, |_, cx| {
-                                    cx.new(|_| HudContent).into()
-                                });
-                                cx.spawn(async move |g, cx| {
-                                    cx.background_executor()
-                                        .timer(std::time::Duration::from_millis(1500))
-                                        .await;
-                                    let _ = g.update(cx, |g, cx| {
-                                        if let Some(o) = g.overlay.take() {
-                                            o.close(cx);
-                                        }
-                                    });
-                                })
-                                .detach();
                             },
                         )),
                     )
@@ -337,15 +400,7 @@ pub fn native_overlays(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery
                             .ghost()
                             .on_click(cx.listener(|g, e: &ClickEvent, window, cx| {
                                 let (anchor, side) = anchor_of(e);
-                                let options = OverlayOptions::new(
-                                    SurfaceRole::Tooltip,
-                                    anchor,
-                                    size(px(300.), px(34.)),
-                                )
-                                .side(side);
-                                open(g, options, window, cx, |_, cx| {
-                                    cx.new(|_| TooltipContent).into()
-                                });
+                                open_tooltip(g, anchor, side, window, cx);
                             })),
                     ),
                 r#"OverlayOptions::new(SurfaceRole::Hud, Bounds::default(), size).side(Side::Center)"#,

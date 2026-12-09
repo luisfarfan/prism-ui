@@ -4,8 +4,10 @@ mod components;
 mod examples;
 mod foundations;
 mod native;
+mod playground;
 
-pub use native::surface_records;
+pub use native::{open_demo_overlay, surface_records};
+pub use playground::acme;
 
 use prism_ui::gpui::{AnyElement, Context, Window};
 
@@ -21,6 +23,7 @@ pub fn render(g: &mut Gallery, window: &mut Window, cx: &mut Context<Gallery>) -
         Page::Materials => foundations::materials(g, window, cx),
         Page::NativeOverlays => native::native_overlays(g, window, cx),
         Page::Refraction => native::refraction(g, window, cx),
+        Page::Playground => playground::playground(g, window, cx),
         Page::Diagnostics => foundations::diagnostics(g, window, cx),
         Page::Buttons => components::buttons(g, window, cx),
         Page::Selection => components::selection(g, window, cx),
