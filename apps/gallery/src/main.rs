@@ -12,6 +12,7 @@
 
 mod app;
 mod backdrop;
+mod brand;
 mod data;
 mod pages;
 mod story;
