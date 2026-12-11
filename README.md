@@ -1,6 +1,11 @@
 <div align="center">
 
-# ◇ PRISM UI
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo/prism-ui-horizontal-dark.svg">
+  <img src="brand/logo/prism-ui-horizontal.svg" alt="PRISM UI" height="72">
+</picture>
+</h1>
 
 ### A native, adaptive design system for Rust desktop apps
 

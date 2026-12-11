@@ -476,7 +476,7 @@ impl Gallery {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(Icon::new(IconName::Diamond).size(18.).tone(Tone::Accent))
+                    .child(crate::brand::mark(20., cx))
                     .child(Text::headline("PRISM"))
                     .child(
                         Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral),
