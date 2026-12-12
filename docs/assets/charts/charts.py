@@ -89,7 +89,7 @@ def frame_time(mode, c):
     s.text(X(8.33) + 8, 124, "120 Hz budget · 8.33 ms", 14, "soft")
     s.line(x0, 112, x0, y - 22, "line")
     s.text(32, 470, "Apple silicon, macOS 27.2.1, 120 Hz panel. Excludes GPU and WindowServer. Two of seven shared scenarios:", 13.5, "soft")
-    s.text(32, 489, "the two with the widest gap. The chart below has all seven.", 13.5, "soft")
+    s.text(32, 489, "two of the three with a wide gap. The next chart has all seven.", 13.5, "soft")
     s.save("frame-time", mode)
 
 

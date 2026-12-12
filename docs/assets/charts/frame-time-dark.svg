@@ -41,5 +41,5 @@
 <text x="298.2" y="124.0" font-size="14" fill="#A3ABBA" text-anchor="start" font-weight="400">120 Hz budget · 8.33 ms</text>
 <line x1="206.0" y1="112.0" x2="206.0" y2="456.0" stroke="#2A3040" stroke-width="1"/>
 <text x="32.0" y="470.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">Apple silicon, macOS 27.2.1, 120 Hz panel. Excludes GPU and WindowServer. Two of seven shared scenarios:</text>
-<text x="32.0" y="489.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">the two with the widest gap. The chart below has all seven.</text>
+<text x="32.0" y="489.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">two of the three with a wide gap. The next chart has all seven.</text>
 </svg>

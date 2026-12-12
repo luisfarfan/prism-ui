@@ -66,7 +66,7 @@ runs.
 | Target | Result | Status |
 |---|---|---|
 | Idle CPU ≤ 0.1 % | PRISM 0.3: **0.01 %** on both backends, 0.6 wakeups/s, same as Kit. PRISM 0.2: 0.04–0.05 % | **Met** |
-| 120 Hz (8.33 ms) | Median cadence 8.33–8.35 ms in every scenario and stack, Bezel excepted. Worst PRISM frame p99: 7.3 ms (scroll, gpui-pre) | **Met** |
+| 120 Hz (8.33 ms) | Median cadence 8.31–8.43 ms in every PRISM scenario except `resize`, which is event-driven. Worst PRISM frame p99: 7.3 ms (scroll, gpui-pre) | **Met** |
 | PRISM CPU overhead ≤ 10 % vs Kit | 9 of 11 non-glass scenarios have a CPU ms/frame ratio ≤ 1.10 on both backends. Over 1.10: tree on gpui-pre (1.12) and editor on gpui-fast (1.16). Scroll is 1.07 on gpui-pre and 1.10 on gpui-fast | **Met in 9 of 11**; 2 exceptions documented |
 | Glass footprint −50 % vs 0.2 | Overhead over Kit on gpui-fast: 6 glass **−83 %** (387 → 64 MB), app **−62 %**, 1 glass **−44 %**, glass-stack **0 %** | **Met for glass and app**; not for stacks or one glass |
 | 0 orphans, 0 leaks | `native_stress`: everything released in 5–9 ms on gpui-fast; IOSurfaces back below their warm-up level. glass-churn in the lab: released in 9–18 ms; footprint 1 s later is 206 MB (0.2: 563 MB, never released) | **Met** |

@@ -148,16 +148,16 @@ Next: the [quick start](docs/quickstart.md), or [adopting PRISM in a GPUI Kit ap
 ## Performance
 
 Two comparisons: GPUI Kit, which PRISM is built on, and [`bezel-gpui`](https://crates.io/crates/bezel-gpui) 0.3.34, the GPUI
-variant behind the BEZEL component library. The same scenes are redrawn on it with plain elements, so this compares renderers
-under equal content; **BEZEL's own components are not measured**. The first two charts show **main-thread time**, which is not
-total CPU, latency or memory.
+variant behind the BEZEL component library. The scenes are rebuilt on it with plain elements, and **BEZEL's own components are
+not measured**. In dashboard, scroll and resize its cards are simpler than the ones PRISM and Kit draw here, which favours
+BEZEL. The first two charts show **main-thread time**, which is not total CPU, latency or memory.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charts/frame-time-dark.svg">
   <img src="docs/assets/charts/frame-time-light.svg" alt="Median main-thread time per frame. Dashboard: BEZEL GPUI 6.1 ms, GPUI Kit 1.7, PRISM 1.8 on gpui-pre and 1.4 on gpui-fast. Scroll: BEZEL GPUI 41.6, GPUI Kit 5.5, PRISM 6.5 and 5.0" width="100%">
 </picture>
 
-Those are the two widest gaps. Across all seven scenarios of that reference, the picture is more even:
+Those are two of the three scenarios with a wide gap. Across all seven, the picture is more even:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charts/scenarios-dark.svg">
@@ -166,7 +166,8 @@ Those are the two widest gaps. Across all seven scenarios of that reference, the
 
 In scroll, about 90 % of `bezel-gpui`'s main-thread time goes to laying out text that changes every frame, because 0.3.34
 creates its fonts again for each run. The [reference notes](bench/bezel-reference/README.md) show the profile; a later version
-could remove that cost. Cadence is measured apart: every PRISM scenario held a median of 8.33 to 8.35 ms, which is 120 fps.
+could remove that cost. Cadence is measured apart: outside resize, which is driven by events, every PRISM
+scenario held a median of 8.31 to 8.43 ms, about 120 fps.
 
 ### Where PRISM costs more
 
@@ -175,7 +176,10 @@ could remove that cost. Cadence is measured apart: every PRISM scenario held a m
   <img src="docs/assets/charts/overhead-light.svg" alt="CPU per frame relative to GPUI Kit. Most scenarios are within 10 percent. Tree reaches 1.12 on gpui-pre and the editor 1.16 on gpui-fast. Native glass costs 1.24 to 1.74 times Kit's emulated glass" width="100%">
 </picture>
 
-Outside glass, most scenarios stay within 10 % of Kit's CPU. Native glass on `gpui-fast` does not: it takes 1.24 to 1.74 times
+Outside glass, most scenarios stay within 10 % of Kit's CPU. The starred rows compare cards of the same structure. Against
+Kit's simpler card, PRISM's takes 1.8 times the CPU in scroll and 1.3 times in the dashboard.
+
+Native glass on `gpui-fast` does not: it takes 1.24 to 1.74 times
 the CPU of Kit's emulation. It also takes memory:
 
 <picture>
@@ -188,8 +192,8 @@ the CPU of Kit's emulation. It also takes memory:
 
 - **Setup.** Apple silicon, macOS 27.2.1, built-in 120 Hz panel, rustc 1.100.1. gpui-pre 0.3.16, gpui-fast 0.1.22,
   `bezel-gpui` 0.3.34 in an isolated reference app. 5 runs for each variant, 120 warm-up frames and 600 measured.
-- **Degraded runs.** 139 of 565 runs lost window focus at some point. They are kept and marked. The BEZEL runs did not record
-  this state.
+- **Degraded runs.** 139 of the 450 runs that recorded window focus lost it at some point. They are kept and marked. The BEZEL,
+  idle and startup runs did not record it.
 - **BEZEL kept its own window throttling.** The PRISM and Kit windows had it turned off. In some BEZEL runs the cadence fell to
   about 30 fps, so its cadence is not compared here.
 - **Noise.** Intervals are wide: BEZEL's dashboard went from 5.28 to 9.26 ms between runs. Small gaps mean nothing.
