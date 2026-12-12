@@ -3,68 +3,120 @@
 <h1>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="brand/logo/prism-ui-horizontal-dark.svg">
-  <img src="brand/logo/prism-ui-horizontal.svg" alt="PRISM UI" height="72">
+  <img src="brand/logo/prism-ui-horizontal.svg" alt="PRISM UI" height="76">
 </picture>
 </h1>
 
-### A native, adaptive design system for Rust desktop apps
+### Native beauty. Engineered performance.
 
-Built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridge/gpui-kit). **Real Liquid Glass on macOS 26+.** No WebView, no HTML/CSS, no private APIs, no forks.
+An adaptive design system for Rust desktop apps, built on [GPUI](https://www.gpui.rs) and [GPUI Kit](https://github.com/longbridge/gpui-kit).<br>
+Real Liquid Glass on macOS through public APIs. No WebView, no HTML or CSS, no forks.
 
-[![CI](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml)
-![Rust](https://img.shields.io/badge/rust-1.100%2B-orange?logo=rust)
-![Status](https://img.shields.io/badge/release-0.3.1-blueviolet)
-![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
-![macOS](https://img.shields.io/badge/macOS-verified-success?logo=apple)
-![Windows/Linux](https://img.shields.io/badge/Windows%20%7C%20Linux-CI%20only-lightgrey)
+[![crates.io](https://img.shields.io/crates/v/prism-ui?color=4C6FD6)](https://crates.io/crates/prism-ui)
+[![docs.rs](https://img.shields.io/docsrs/prism-ui?color=4C6FD6)](https://docs.rs/prism-ui)
+[![CI](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luisfarfan/prism-ui/actions/workflows/ci.yml)
+[![License](https://img.shields.io/crates/l/prism-ui?color=4C6FD6)](#license)
 
-<img src="docs/evidence/gallery-materials-liquid-glass-dark.png" alt="PRISM Gallery: native Liquid Glass sidebar and card refracting the desktop" width="100%">
+[**Quick start**](#quick-start) · [**Materials**](#glass-that-is-really-glass) · [**Components**](#components) · [**Performance**](#performance) · [**Docs**](#documentation) · [**Releases**](https://github.com/luisfarfan/prism-ui/releases)
 
-<sub>Real screenshot: the sidebar and the card are <code>NSGlassEffectView</code>, refracting what is behind the window.</sub>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.webp">
+  <img src="docs/assets/readme/hero-light.webp" alt="PRISM Gallery in the Liquid Glass language: a dashboard whose sidebar is native glass over the wallpaper" width="100%">
+</picture>
+
+<sub>PRISM Gallery 0.3.1 on macOS 27. The sidebar is a native <code>NSGlassEffectView</code>. Every capture on this page is the real app.</sub>
 
 </div>
 
----
-
 ## Why PRISM
 
-- ⚡ **Performance first (0.3).** Composited glass shares GPUI surfaces (−83 % memory overhead on gpui-fast for six glass panels), resources are released as soon as a material drops, system preferences are observed instead of polled, stateless components render as plain elements (PRISM CPU overhead ≤ 10 % vs Kit in 9 of 11 scenarios), and a `PerformancePolicy` keeps native glass on chrome rather than on repeated content. See [Benchmarks 0.3](docs/benchmarks-0.3.md).
-- 🔮 **Liquid Glass over your own content (0.2).** Popovers, palettes and HUDs open as native child windows whose glass sees the app beneath them; on GPUI Fast, toolbars and cards refract content scrolling under them through window composition. Both backends (`gpui-pre`, `gpui-fast`) are supported by feature.
-- 🪟 **Honest materials.** You ask for *Glass*; the Adaptive Material Engine picks native Liquid Glass, native vibrancy, emulated translucency or solid, and tells you which one you got and why. Nothing emulated is ever labelled native.
-- 🎨 **Four visual languages, one API.** Liquid Glass, Material Expressive, Professional and Minimal are token sets. Switch at runtime; component state survives.
-- 🌗 **Light, dark, system, brand colours.** OKLCH tonal palettes (Material 3 HCT for Material Expressive) with a WCAG contrast gate in the tests (4.5:1, 7:1 in high contrast).
-- ♿ **Accessible by default.** Roles, names and states on every control, keyboard focus rings, Reduce Motion / Transparency / Increase Contrast.
-- 🌀 **Motion that feels native.** Springs and curves per language, reduced-motion aware.
-- 🧪 **Tested like a product.** Behaviour and accessibility tests, pixel goldens for every language × mode, a native lifecycle soak, benchmarks.
+- **You ask for a material, and you are told which one you got.** Native glass, native vibrancy, translucent or solid: PRISM
+  picks, gives its reason, and never calls an emulation native.
+- **One API, four visual languages.** Switch between them while the app runs. Component state survives.
+- **Accessible from the start.** Roles, names and states, keyboard focus, high contrast, and Reduce Motion and Reduce
+  Transparency followed live.
+- **Measured, including where it costs.** Every chart below is drawn from raw runs in this repository.
 
-## Four languages
+## Glass that is really glass
 
-| Liquid Glass | Material Expressive |
-|:---:|:---:|
-| ![Liquid Glass dashboard](docs/evidence/gallery-dashboard-liquid-glass-light.png) | ![Material Expressive dashboard](docs/evidence/gallery-dashboard-material-light.png) |
-| **Professional** | **Minimal** |
-| ![Professional dashboard, dark](docs/evidence/gallery-dashboard-professional-dark.png) | ![Minimal dashboard](docs/evidence/gallery-dashboard-minimal-light.png) |
+<img src="docs/assets/readme/refraction.gif" alt="A floating glass toolbar refracts the coloured rows that scroll beneath it" width="100%">
 
-## PRISM Gallery
+<sub>The toolbar refracts the app's own content as it scrolls. This needs the <code>gpui-fast</code> backend.</sub>
 
-A native Storybook built only from PRISM's public API: catalog, playgrounds, diagnostics, token viewer and four example apps.
+You declare the intent. The Adaptive Material Engine decides how to realize it, and can tell you why:
 
-| Workspace | Settings |
-|:---:|:---:|
-| ![Workspace example](docs/evidence/gallery-workspace-liquid-glass-dark.png) | ![Settings example](docs/evidence/gallery-settings-material-dark.png) |
-| **Secrets** | **Developer tools** |
-| ![Secrets example](docs/evidence/gallery-secrets-professional-light.png) | ![Developer tools](docs/evidence/gallery-developer-minimal-dark.png) |
-| **Buttons** | **Overlays** |
-| ![Buttons](docs/evidence/gallery-buttons-liquid-glass-light.png) | ![Overlays](docs/evidence/gallery-overlays-liquid-glass-light.png) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/materials-dark.svg">
+  <img src="docs/assets/readme/materials-light.svg" alt="The Adaptive Material Engine takes the requested material, reads the system, accessibility settings, placement and performance policy, and resolves to Liquid Glass, vibrancy, translucent or solid, with a reason" width="100%">
+</picture>
 
-> **Status: 0.3.1** (0.3.0 was the first published release). Visually certified on macOS 27.2.1 / Apple Silicon. Windows and Linux are built and tested headless in CI only, never visually certified. See the [platform matrix](docs/platform-matrix.md), [limitations](docs/limitations.md) and [quality report](docs/quality-report.md).
+Popovers, menus, palettes and HUDs open as native child windows, so their glass samples the app beneath them on both backends:
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/readme/overlay-popover.webp" alt="A native glass popover with a text field above the Gallery"><br><sub><b>Popover</b> with a text field.</sub></td>
+<td width="50%"><img src="docs/assets/readme/overlay-palette.webp" alt="A native glass command palette above the Gallery"><br><sub><b>Command palette.</b></sub></td>
+</tr>
+</table>
+
+| | `gpui-pre` (default) | `gpui-fast` |
+| --- | --- | --- |
+| Glass over the desktop: sidebars, windows, overlays | Native | Native |
+| Glass over content in the same window | Emulated, and labelled so | Native, by window composition |
+| What it costs | Nothing is composited, so memory stays near GPUI Kit's | [More memory and CPU](#performance) for each composited layer |
+
+## Four languages, light and dark
+
+<img src="docs/assets/readme/languages.gif" alt="The same dashboard switches live between Liquid Glass, Material Expressive, Professional and Minimal, and between light and dark" width="100%">
+
+<sub>One running app. A language changes color, type, geometry, materials and motion together.</sub>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/readme/language-liquid-glass.webp" alt="Dashboard in Liquid Glass, dark"><br><sub><b>Liquid Glass</b></sub></td>
+<td width="50%"><img src="docs/assets/readme/language-material.webp" alt="Dashboard in Material Expressive, light"><br><sub><b>Material Expressive</b></sub></td>
+</tr>
+<tr>
+<td><img src="docs/assets/readme/language-professional.webp" alt="Dashboard in Professional, dark"><br><sub><b>Professional</b></sub></td>
+<td><img src="docs/assets/readme/language-minimal.webp" alt="Dashboard in Minimal, dark"><br><sub><b>Minimal</b></sub></td>
+</tr>
+</table>
+
+Palettes grow from your brand color and pass a WCAG contrast check in the tests: 4.5:1, and 7:1 in high contrast. Three
+densities and the system's own light or dark setting are built in.
+
+## Components
+
+App shells, sidebars, toolbars, tabs, buttons, fields, switches, tables, trees, logs, terminals, code, diffs and more.
+Behavior, editing and accessibility come from GPUI Kit. PRISM brings the look, the materials and the motion.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/readme/workspace.webp" alt="Workspace example: file tree, code editor and output"><br><sub><b>Workspace.</b> Tree, editor and output.</sub></td>
+<td width="50%"><img src="docs/assets/readme/data.webp" alt="Virtualized data grid and tree"><br><sub><b>Data.</b> Virtualized grid and tree.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/assets/readme/navigation.webp" alt="Tabs, breadcrumbs, pagination and toolbar"><br><sub><b>Navigation.</b> Tabs, breadcrumbs, toolbars.</sub></td>
+<td><img src="docs/assets/readme/inputs.webp" alt="Form fields with labels, help and validation"><br><sub><b>Inputs.</b> Fields, help and validation.</sub></td>
+</tr>
+</table>
+
+**PRISM Gallery** shows them all, with playgrounds, tokens and diagnostics. Clone the repository and run:
+
+```bash
+cargo run --release -p prism-gallery
+```
+
+<kbd>⌘K</kbd> opens the palette, <kbd>⌘L</kbd> changes the language and <kbd>⌘I</kbd> opens the theme inspector.
 
 ## Quick start
 
+Rust 1.100 or later. On macOS you also need Xcode with the Metal toolchain.
+
 ```toml
 [dependencies]
-prism-ui = "0.3"   # or: { version = "0.3", default-features = false, features = ["gpui-fast"] }
-gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] } # same backend as prism-ui; GPUI macros resolve this crate by name
+prism-ui = "0.3"
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }  # GPUI's macros need it by name
 ```
 
 ```rust
@@ -90,47 +142,107 @@ fn main() {
 }
 ```
 
-More: [docs/quickstart.md](docs/quickstart.md) ·
-`cargo run -p prism-ui --example hello`.
+For `gpui-fast`, set `default-features = false, features = ["gpui-fast"]` on `prism-ui` and the same feature on `gpui-kit`.
+Next: the [quick start](docs/quickstart.md), or [adopting PRISM in a GPUI Kit app](docs/guides/adopting-in-kit-apps.md).
 
-## Run the Gallery
+## Performance
 
-```bash
-cargo run --release -p prism-gallery
-```
+Two comparisons: GPUI Kit, which PRISM is built on, and [`bezel-gpui`](https://crates.io/crates/bezel-gpui) 0.3.34, the GPUI
+variant behind the BEZEL component library. The same scenes are redrawn on it with plain elements, so this compares renderers
+under equal content; **BEZEL's own components are not measured**. The first two charts show **main-thread time**, which is not
+total CPU, latency or memory.
 
-Flags: `--page <slug>` `--language liquid-glass|material|professional|minimal`
-`--mode system|light|dark` `--backdrop` (colorful window behind, to see the
-glass) `--bench` (prints frame timings as JSON and quits). Shortcuts:
-<kbd>⌘K</kbd> command palette, <kbd>⌘L</kbd> next language, <kbd>⌘I</kbd>
-theme inspector.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charts/frame-time-dark.svg">
+  <img src="docs/assets/charts/frame-time-light.svg" alt="Median main-thread time per frame. Dashboard: BEZEL GPUI 6.1 ms, GPUI Kit 1.7, PRISM 1.8 on gpui-pre and 1.4 on gpui-fast. Scroll: BEZEL GPUI 41.6, GPUI Kit 5.5, PRISM 6.5 and 5.0" width="100%">
+</picture>
 
-## Workspace
+Those are the two widest gaps. Across all seven scenarios of that reference, the picture is more even:
 
-| Crate | What it is |
-|---|---|
-| [`prism-ui`](crates/prism-ui) | The facade apps depend on: `run`, `open_window`, `prelude`. |
-| [`prism-tokens`](crates/prism-tokens) | Color (OKLCH palettes, WCAG gate), type, spacing, geometry, elevation, visual languages. Pure Rust. |
-| [`prism-motion`](crates/prism-motion) | Springs, cubic Béziers, motion roles, reduced motion. Pure Rust. |
-| [`prism-materials`](crates/prism-materials) | The Adaptive Material Engine: intent in, realization out. |
-| [`prism-platform`](crates/prism-platform) | Capability detection and native backdrops (`NSGlassEffectView`, `NSVisualEffectView`). |
-| [`prism-components`](crates/prism-components) | The components, theme runtime and GPUI Kit integration. |
-| [`apps/gallery`](apps/gallery) | PRISM Gallery. |
-| [`apps/lab`](apps/lab) | `prism-lab`: reproducible Kit vs PRISM × gpui-pre vs gpui-fast benchmarks (`scripts/lab.py`). |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charts/scenarios-dark.svg">
+  <img src="docs/assets/charts/scenarios-light.svg" alt="Seven shared scenarios on a logarithmic axis. PRISM and GPUI Kit are well below BEZEL GPUI in scroll, dashboard and resize. In animation, logs, list and glass every stack stays under 1 ms" width="100%">
+</picture>
 
-## Docs
+In scroll, about 90 % of `bezel-gpui`'s main-thread time goes to laying out text that changes every frame, because 0.3.34
+creates its fonts again for each run. The [reference notes](bench/bezel-reference/README.md) show the profile; a later version
+could remove that cost. Cadence is measured apart: every PRISM scenario held a median of 8.33 to 8.35 ms, which is 120 fps.
 
-- [Quick start](docs/quickstart.md) · [Integration guide](docs/guides/integration.md) ·
-  [Adopting PRISM in a GPUI Kit app](docs/guides/adopting-in-kit-apps.md) ·
-  [Customization](docs/guides/customization.md) · [Creating components](docs/guides/creating-components.md) ·
-  [Materials](docs/guides/materials.md) · [Accessibility](docs/guides/accessibility.md)
-- [Platform matrix](docs/platform-matrix.md) · [Limitations](docs/limitations.md) ·
-  [Liquid Glass spike](docs/spike-liquid-glass.md) · [Quality report](docs/quality-report.md) ·
-  [Benchmarks 0.3 (0.2 vs 0.3, Kit vs PRISM vs Bezel)](docs/benchmarks-0.3.md) · [Benchmarks 0.2](docs/benchmarks-0.2.md) · [Upstream proposals](docs/upstream) ·
-  [Publishing](docs/publishing.md)
-- [ADRs](docs/adr/README.md) · [AGENTS.md](AGENTS.md) (rules for AI agents and contributors) ·
-  [skills/](skills) (Claude Code / Codex skills)
+### Where PRISM costs more
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charts/overhead-dark.svg">
+  <img src="docs/assets/charts/overhead-light.svg" alt="CPU per frame relative to GPUI Kit. Most scenarios are within 10 percent. Tree reaches 1.12 on gpui-pre and the editor 1.16 on gpui-fast. Native glass costs 1.24 to 1.74 times Kit's emulated glass" width="100%">
+</picture>
+
+Outside glass, most scenarios stay within 10 % of Kit's CPU. Native glass on `gpui-fast` does not: it takes 1.24 to 1.74 times
+the CPU of Kit's emulation. It also takes memory:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charts/memory-dark.svg">
+  <img src="docs/assets/charts/memory-light.svg" alt="Footprint on gpui-fast in MB for GPUI Kit, PRISM 0.2 and PRISM 0.3. Six glass panels: 175, 562, 239. Real app: 200, 373, 266. One panel: 175, 293, 241. Four overlapping panels: 175, 402, 404" width="100%">
+</picture>
+
+<details>
+<summary><b>How this was measured, and what it cannot tell you</b></summary>
+
+- **Setup.** Apple silicon, macOS 27.2.1, built-in 120 Hz panel, rustc 1.100.1. gpui-pre 0.3.16, gpui-fast 0.1.22,
+  `bezel-gpui` 0.3.34 in an isolated reference app. 5 runs for each variant, 120 warm-up frames and 600 measured.
+- **Degraded runs.** 139 of 565 runs lost window focus at some point. They are kept and marked. The BEZEL runs did not record
+  this state.
+- **BEZEL kept its own window throttling.** The PRISM and Kit windows had it turned off. In some BEZEL runs the cadence fell to
+  about 30 fps, so its cadence is not compared here.
+- **Noise.** Intervals are wide: BEZEL's dashboard went from 5.28 to 9.26 ms between runs. Small gaps mean nothing.
+- **Provenance.** The 0.3 code was not yet committed when it ran, and each record says so.
+- **Scope.** One machine, one display, these workloads. It is not a ranking of the libraries, and it does not cover GPU time or
+  the window server.
+
+[Full report](docs/benchmarks-0.3.md) · [raw runs](docs/evidence/0.3/lab/raw.jsonl) · [chart source](docs/assets/charts/charts.py) ·
+reproduce with `scripts/lab.py`.
+
+</details>
+
+## Built with PRISM
+
+| | |
+| --- | --- |
+| [**FORJEN Desktop**](https://github.com/luisfarfan/forjen) | The control plane of an engineering verification engine. |
+| [**AEGIS Studio**](https://github.com/luisfarfan/aegis) | The desktop app of a secrets manager for coding agents. |
+
+Both are by the same author as PRISM, and both ship with version 0.3.1.
+
+## Platforms
+
+| Platform | State |
+| --- | --- |
+| **macOS 26 and later** | Liquid Glass. Certified visually on macOS 27.2.1, Apple silicon |
+| **macOS before 26** | Native vibrancy in place of glass. Implemented, not run on those systems |
+| **Windows, Linux** | Built and tested without a display in CI. Translucent or solid materials, never certified visually |
+
+PRISM is before 1.0 and pins its GPUI Kit version. See the [platform matrix](docs/platform-matrix.md) and the
+[known limitations](docs/limitations.md).
+
+## Documentation
+
+| | |
+| --- | --- |
+| **Start** | [Quick start](docs/quickstart.md) · [Integration](docs/guides/integration.md) · [Adopting it in a Kit app](docs/guides/adopting-in-kit-apps.md) |
+| **Design** | [Materials](docs/guides/materials.md) · [Customization](docs/guides/customization.md) · [Creating components](docs/guides/creating-components.md) · [Accessibility](docs/guides/accessibility.md) |
+| **Evidence** | [Benchmarks](docs/benchmarks-0.3.md) · [Quality report](docs/quality-report.md) · [Decisions](docs/adr/README.md) · [Changelog](CHANGELOG.md) |
+
+The workspace splits into tokens, motion, materials, platform and components. Apps depend only on [`prism-ui`](crates/prism-ui).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md), which holds the rules for people and AI agents alike. The
+first one: never call an emulated material native. The [skills](skills) teach Claude Code and Codex to build with PRISM.
+
+## Related projects
+
+[FORJEN](https://github.com/luisfarfan/forjen) holds the code that people and agents write to a standard, and
+[AEGIS](https://github.com/luisfarfan/aegis) gives agents access to APIs without the keys.
+[MOTIVE](https://github.com/luisfarfan/motive) is a native production studio for macOS; it uses GPUI Kit, not PRISM.
 
 ## License
 
-MIT OR Apache-2.0. See [NOTICE](NOTICE) for third-party attribution.
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), as you prefer. See [NOTICE](NOTICE) for attributions.

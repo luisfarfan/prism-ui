@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 664" role="img" aria-label="PRISM 0.3 CPU per frame as a ratio of GPUI Kit, by scenario" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>PRISM 0.3 CPU per frame as a ratio of GPUI Kit, by scenario</title><desc>Paired per-run medians. 1.0 means the same cost as GPUI Kit. Lower is better.</desc>
+<rect x=".5" y=".5" width="799" height="663" rx="16" fill="#0F1218" stroke="#2A3040"/>
+<text x="32.0" y="46.0" font-size="22" fill="#F2F4F7" text-anchor="start" font-weight="650">What PRISM costs over GPUI Kit</text>
+<text x="32.0" y="72.0" font-size="15" fill="#A3ABBA" text-anchor="start" font-weight="400">CPU time per frame, all threads, as a ratio of Kit · median of 5 paired runs · left is better</text>
+<rect x="32" y="93" width="13" height="13" rx="3" fill="#4C6FD6"/>
+<text x="52.0" y="104.0" font-size="15" fill="#A3ABBA" text-anchor="start" font-weight="400">gpui-pre</text>
+<rect x="130" y="93" width="13" height="13" rx="3" fill="#62B6F0"/>
+<text x="150.0" y="104.0" font-size="15" fill="#A3ABBA" text-anchor="start" font-weight="400">gpui-fast</text>
+<line x1="270.2" y1="126.0" x2="270.2" y2="609.0" stroke="#A3ABBA" stroke-width="1"/>
+<text x="270.2" y="629.0" font-size="14" fill="#A3ABBA" text-anchor="middle" font-weight="400">1.0×</text>
+<line x1="382.6" y1="126.0" x2="382.6" y2="609.0" stroke="#1E2430" stroke-width="1"/>
+<text x="382.6" y="629.0" font-size="14" fill="#A3ABBA" text-anchor="middle" font-weight="400">1.2×</text>
+<line x1="495.1" y1="126.0" x2="495.1" y2="609.0" stroke="#1E2430" stroke-width="1"/>
+<text x="495.1" y="629.0" font-size="14" fill="#A3ABBA" text-anchor="middle" font-weight="400">1.4×</text>
+<line x1="607.5" y1="126.0" x2="607.5" y2="609.0" stroke="#1E2430" stroke-width="1"/>
+<text x="607.5" y="629.0" font-size="14" fill="#A3ABBA" text-anchor="middle" font-weight="400">1.6×</text>
+<line x1="719.9" y1="126.0" x2="719.9" y2="609.0" stroke="#1E2430" stroke-width="1"/>
+<text x="719.9" y="629.0" font-size="14" fill="#A3ABBA" text-anchor="middle" font-weight="400">1.8×</text>
+<line x1="326.4" y1="126.0" x2="326.4" y2="609.0" stroke="#A3ABBA" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="334.4" y="122.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">+10 % target</text>
+<text x="32.0" y="153.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Table</text>
+<line x1="261.8" y1="148.0" x2="299.2" y2="148.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="261.8" cy="144.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="299.2" cy="152.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="186.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Animation</text>
+<line x1="263.9" y1="181.0" x2="277.7" y2="181.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="277.7" cy="177.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="263.9" cy="185.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="219.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Dashboard *</text>
+<line x1="270.2" y1="214.0" x2="272.7" y2="214.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="270.2" cy="210.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="272.7" cy="218.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="252.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Resize *</text>
+<line x1="270.2" y1="247.0" x2="278.3" y2="247.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="278.3" cy="243.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="271.6" cy="251.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="285.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Log view</text>
+<line x1="270.2" y1="280.0" x2="303.8" y2="280.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="303.8" cy="276.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="294.4" cy="284.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="318.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">List</text>
+<line x1="270.2" y1="313.0" x2="312.0" y2="313.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="312.0" cy="309.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="293.6" cy="317.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="351.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Real app</text>
+<line x1="270.2" y1="346.0" x2="321.3" y2="346.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="321.3" cy="342.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="310.7" cy="350.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="384.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Scroll *</text>
+<line x1="270.2" y1="379.0" x2="329.0" y2="379.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="311.0" cy="375.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="329.0" cy="383.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="417.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Tree</text>
+<line x1="270.2" y1="412.0" x2="335.2" y2="412.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="335.2" cy="408.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="270.2" cy="416.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="450.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Editor</text>
+<line x1="266.8" y1="445.0" x2="361.4" y2="445.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="266.8" cy="441.0" r="6.5" fill="#4C6FD6" stroke="#0F1218" stroke-width="2"/>
+<circle cx="361.4" cy="449.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="501.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">1 native glass</text>
+<line x1="270.2" y1="496.0" x2="407.9" y2="496.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="407.9" cy="496.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="534.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">6 native glass</text>
+<line x1="270.2" y1="529.0" x2="469.8" y2="529.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="469.8" cy="529.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="567.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">Glass mount/unmount</text>
+<line x1="270.2" y1="562.0" x2="648.8" y2="562.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="648.8" cy="562.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="600.0" font-size="15.5" fill="#F2F4F7" text-anchor="start" font-weight="400">4 overlapping glass</text>
+<line x1="270.2" y1="595.0" x2="687.6" y2="595.0" stroke="#2A3040" stroke-width="2"/>
+<circle cx="687.6" cy="595.0" r="6.5" fill="#62B6F0" stroke="#0F1218" stroke-width="2"/>
+<text x="32.0" y="648.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">* against Kit cards with the same structure. Glass rows: native glass on gpui-fast against Kit's emulation.</text>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 506" role="img" aria-label="Main-thread time per frame: PRISM UI 0.3, GPUI Kit and BEZEL GPUI 0.3.34" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>Main-thread time per frame: PRISM UI 0.3, GPUI Kit and BEZEL GPUI 0.3.34</title><desc>Dashboard and scroll scenarios, median of 5 runs with minimum and maximum. Lower is better.</desc>
+<rect x=".5" y=".5" width="799" height="505" rx="16" fill="#0F1218" stroke="#2A3040"/>
+<text x="32.0" y="46.0" font-size="22" fill="#F2F4F7" text-anchor="start" font-weight="650">Main-thread time per frame</text>
+<text x="32.0" y="72.0" font-size="15" fill="#A3ABBA" text-anchor="start" font-weight="400">Milliseconds, median of 5 runs · whisker: min–max · lower is better</text>
+<text x="32.0" y="114.0" font-size="17" fill="#F2F4F7" text-anchor="start" font-weight="600">Dashboard</text>
+<text x="194.0" y="148.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">BEZEL GPUI 0.3.34</text>
+<path d="M206.0 133.0h57.3q4 0 4 4v12q0 4 -4 4h-57.3z" fill="#8A93A5"/>
+<line x1="259.4" y1="143.0" x2="299.6" y2="143.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="308.6" y="149.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">6.1</text>
+<text x="194.0" y="182.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">GPUI Kit, same cards</text>
+<path d="M206.0 167.0h13.5q4 0 4 4v12q0 4 -4 4h-13.5z" fill="#596275"/>
+<line x1="222.2" y1="177.0" x2="228.2" y2="177.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="237.2" y="183.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">1.7</text>
+<text x="194.0" y="216.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">PRISM · gpui-pre</text>
+<path d="M206.0 201.0h14.3q4 0 4 4v12q0 4 -4 4h-14.3z" fill="#4C6FD6"/>
+<line x1="223.4" y1="211.0" x2="230.3" y2="211.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="239.3" y="217.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">1.8</text>
+<text x="194.0" y="250.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">PRISM · gpui-fast</text>
+<path d="M206.0 235.0h10.1q4 0 4 4v12q0 4 -4 4h-10.1z" fill="#62B6F0"/>
+<line x1="219.3" y1="245.0" x2="221.8" y2="245.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="230.8" y="251.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">1.4</text>
+<text x="32.0" y="298.0" font-size="17" fill="#F2F4F7" text-anchor="start" font-weight="600">Scroll, 400 cards</text>
+<text x="194.0" y="332.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">BEZEL GPUI 0.3.34</text>
+<path d="M206.0 317.0h416.1q4 0 4 4v12q0 4 -4 4h-416.1z" fill="#8A93A5"/>
+<line x1="615.9" y1="327.0" x2="740.3" y2="327.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="603.9" y="333.0" font-size="16" fill="#0F1218" text-anchor="end" font-weight="650">41.6</text>
+<text x="194.0" y="366.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">GPUI Kit, same cards</text>
+<path d="M206.0 351.0h51.9q4 0 4 4v12q0 4 -4 4h-51.9z" fill="#596275"/>
+<line x1="258.7" y1="361.0" x2="295.0" y2="361.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="304.0" y="367.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">5.5</text>
+<text x="194.0" y="400.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">PRISM · gpui-pre</text>
+<path d="M206.0 385.0h61.3q4 0 4 4v12q0 4 -4 4h-61.3z" fill="#4C6FD6"/>
+<line x1="264.0" y1="395.0" x2="292.6" y2="395.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="301.6" y="401.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">6.5</text>
+<text x="194.0" y="434.0" font-size="15" fill="#A3ABBA" text-anchor="end" font-weight="400">PRISM · gpui-fast</text>
+<path d="M206.0 419.0h46.7q4 0 4 4v12q0 4 -4 4h-46.7z" fill="#62B6F0"/>
+<line x1="248.6" y1="429.0" x2="280.6" y2="429.0" stroke="#F2F4F7" stroke-width="1.5"/>
+<text x="299.2" y="435.0" font-size="16" fill="#F2F4F7" text-anchor="start" font-weight="650">5.0</text>
+<line x1="290.2" y1="112.0" x2="290.2" y2="456.0" stroke="#A3ABBA" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="298.2" y="124.0" font-size="14" fill="#A3ABBA" text-anchor="start" font-weight="400">120 Hz budget · 8.33 ms</text>
+<line x1="206.0" y1="112.0" x2="206.0" y2="456.0" stroke="#2A3040" stroke-width="1"/>
+<text x="32.0" y="470.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">Apple silicon, macOS 27.2.1, 120 Hz panel. Excludes GPU and WindowServer. Two of seven shared scenarios:</text>
+<text x="32.0" y="489.0" font-size="13.5" fill="#A3ABBA" text-anchor="start" font-weight="400">the two with the widest gap. The chart below has all seven.</text>
+</svg>

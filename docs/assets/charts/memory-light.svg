@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-label="Process footprint with native glass on gpui-fast: GPUI Kit, PRISM 0.2 and PRISM 0.3" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>Process footprint with native glass on gpui-fast: GPUI Kit, PRISM 0.2 and PRISM 0.3</title><desc>Megabytes, median of 5 runs. Lower is better.</desc>
+<rect x=".5" y=".5" width="799" height="519" rx="16" fill="#FFFFFF" stroke="#D8DCE6"/>
+<text x="32.0" y="46.0" font-size="22" fill="#1A1C22" text-anchor="start" font-weight="650">Memory with native glass, gpui-fast</text>
+<text x="32.0" y="72.0" font-size="15" fill="#565C6B" text-anchor="start" font-weight="400">Total process footprint in MB, median of 5 runs · lower is better</text>
+<rect x="32" y="93" width="13" height="13" rx="3" fill="#A3ABBA"/>
+<text x="52.0" y="104.0" font-size="15" fill="#565C6B" text-anchor="start" font-weight="400">GPUI Kit, emulated glass</text>
+<rect x="244" y="93" width="13" height="13" rx="3" fill="#6F7787"/>
+<text x="264.0" y="104.0" font-size="15" fill="#565C6B" text-anchor="start" font-weight="400">PRISM 0.2</text>
+<rect x="354" y="93" width="13" height="13" rx="3" fill="#2B2F7A"/>
+<text x="374.0" y="104.0" font-size="15" fill="#565C6B" text-anchor="start" font-weight="400">PRISM 0.3</text>
+<text x="32.0" y="158.0" font-size="16" fill="#1A1C22" text-anchor="start" font-weight="600">6 glass panels</text>
+<text x="32.0" y="178.0" font-size="13.5" fill="#565C6B" text-anchor="start" font-weight="400">side by side</text>
+<path d="M196.0 128.0h142.8q4 0 4 4v12q0 4 -4 4h-142.8z" fill="#A3ABBA"/>
+<text x="350.8" y="144.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">175</text>
+<path d="M196.0 150.0h468.2q4 0 4 4v12q0 4 -4 4h-468.2z" fill="#6F7787"/>
+<text x="676.2" y="166.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">562</text>
+<path d="M196.0 172.0h196.7q4 0 4 4v12q0 4 -4 4h-196.7z" fill="#2B2F7A"/>
+<text x="404.7" y="188.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="650">239</text>
+<text x="32.0" y="246.0" font-size="16" fill="#1A1C22" text-anchor="start" font-weight="600">Real app</text>
+<text x="32.0" y="266.0" font-size="13.5" fill="#565C6B" text-anchor="start" font-weight="400">shell, table, overlay</text>
+<path d="M196.0 216.0h164.3q4 0 4 4v12q0 4 -4 4h-164.3z" fill="#A3ABBA"/>
+<text x="372.3" y="232.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">200</text>
+<path d="M196.0 238.0h308.9q4 0 4 4v12q0 4 -4 4h-308.9z" fill="#6F7787"/>
+<text x="516.9" y="254.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">373</text>
+<path d="M196.0 260.0h219.6q4 0 4 4v12q0 4 -4 4h-219.6z" fill="#2B2F7A"/>
+<text x="427.6" y="276.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="650">266</text>
+<text x="32.0" y="334.0" font-size="16" fill="#1A1C22" text-anchor="start" font-weight="600">1 glass panel</text>
+<text x="32.0" y="354.0" font-size="13.5" fill="#565C6B" text-anchor="start" font-weight="400"></text>
+<path d="M196.0 304.0h143.2q4 0 4 4v12q0 4 -4 4h-143.2z" fill="#A3ABBA"/>
+<text x="351.2" y="320.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">175</text>
+<path d="M196.0 326.0h242.5q4 0 4 4v12q0 4 -4 4h-242.5z" fill="#6F7787"/>
+<text x="450.5" y="342.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">293</text>
+<path d="M196.0 348.0h198.1q4 0 4 4v12q0 4 -4 4h-198.1z" fill="#2B2F7A"/>
+<text x="406.1" y="364.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="650">241</text>
+<text x="32.0" y="422.0" font-size="16" fill="#1A1C22" text-anchor="start" font-weight="600">4 overlapping</text>
+<text x="32.0" y="442.0" font-size="13.5" fill="#565C6B" text-anchor="start" font-weight="400">no gain in 0.3</text>
+<path d="M196.0 392.0h142.9q4 0 4 4v12q0 4 -4 4h-142.9z" fill="#A3ABBA"/>
+<text x="350.9" y="408.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">175</text>
+<path d="M196.0 414.0h333.3q4 0 4 4v12q0 4 -4 4h-333.3z" fill="#6F7787"/>
+<text x="541.3" y="430.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="400">402</text>
+<path d="M196.0 436.0h335.1q4 0 4 4v12q0 4 -4 4h-335.1z" fill="#2B2F7A"/>
+<text x="543.1" y="452.0" font-size="15" fill="#1A1C22" text-anchor="start" font-weight="650">404</text>
+<line x1="196.0" y1="124.0" x2="196.0" y2="462.0" stroke="#D8DCE6" stroke-width="1"/>
+<text x="32.0" y="484.0" font-size="13.5" fill="#565C6B" text-anchor="start" font-weight="400">Six panels: what PRISM adds over Kit fell from 387 to 64 MB (−83 %); the whole process, from 562 to 239 MB</text>
+<text x="32.0" y="503.0" font-size="13.5" fill="#565C6B" text-anchor="start" font-weight="400">(−57 %). On gpui-pre nothing is composited: 173–179 MB in all three stacks.</text>
+</svg>
