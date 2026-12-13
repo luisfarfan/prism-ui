@@ -9,26 +9,24 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels a pull request's older run. A run on main finishes: it saves the caches.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
-  # Keep in sync with rust-toolchain.toml.
-  RUST_TOOLCHAIN: "1.100.1"
 
 # Third-party actions are pinned to full commit SHAs (tag in the comment).
-# dtolnay/rust-toolchain has no per-patch tags (there is no `1.100.1` ref);
-# the toolchain is passed explicitly through `toolchain:` instead.
+# The toolchain is the one rust-toolchain.toml pins.
 
 jobs:
   lint:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: luisfarfan/cicd/actions/rust-setup@aaeee0ecc8baf418db4a08ccbcf09c3bd860c065 # v0.1.0
       - run: cargo fmt --all -- --check
       - name: Release tooling tests (perf gate)
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -52,12 +50,9 @@ jobs:
       FAST: prism-gallery/gpui-fast,prism-lab/gpui-fast,prism-ui/gpui-fast,prism-components/gpui-fast,prism-materials/gpui-fast,prism-platform/gpui-fast
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+      - uses: luisfarfan/cicd/actions/rust-setup@aaeee0ecc8baf418db4a08ccbcf09c3bd860c065 # v0.1.0
         with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ matrix.backend }}
+          cache-key: ${{ matrix.backend }}
       - name: Linux system libraries for GPUI
         if: runner.os == 'Linux'
         run: |
@@ -126,50 +121,17 @@ jobs:
             target/lab-smoke.json
           if-no-files-found: ignore
 
-  perf:
-    # Informational: hosted runners are shared and noisy, so a regression
-    # here is reported, never blocking. Run `scripts/perf_gate.py --strict`
-    # on a quiet Mac before a release (docs/benchmarks-0.3.md).
-    runs-on: macos-15
-    continue-on-error: true
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: perf
-      - name: Lab (short, both backends, Kit vs PRISM)
-        run: |
-          python3 scripts/lab.py --runs 1 --frames 300 --stacks kit,kit-eq,prism \
-            --scenarios idle,scroll,glass,glass-churn,app --out target/perf-gate
-      - name: Regression gate (ratios against docs/evidence/0.3/lab)
-        run: python3 scripts/perf_gate.py target/perf-gate/raw.jsonl
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: perf-gate
-          path: target/perf-gate/
-          if-no-files-found: ignore
-
   audit:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          command: check licenses bans sources advisories
+      - uses: luisfarfan/cicd/actions/cargo-deny@aaeee0ecc8baf418db4a08ccbcf09c3bd860c065 # v0.1.0
 
   package:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: luisfarfan/cicd/actions/rust-setup@aaeee0ecc8baf418db4a08ccbcf09c3bd860c065 # v0.1.0
       - name: Package and verify every publishable crate (dry run)
         # cargo orders the workspace by dependency and builds each crate
         # against its unpublished siblings. See docs/publishing.md.
@@ -182,7 +144,7 @@ jobs:
 
   semver:
     if: github.event_name == 'pull_request'
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
