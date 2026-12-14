@@ -4,7 +4,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
-## [0.4.0] - Unreleased — Visual excellence
+## [0.4.0] - 2026-12-14 — Visual excellence
 ### Added
 - `prism-visual`: renders real views headlessly in any language, mode and size
   and audits them (clipped and overlapping text, cut or overlapping controls,
