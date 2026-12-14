@@ -1,6 +1,15 @@
 //! Keyboard focus on every kind of control: the ring shows, and it is a ring.
 //! A fill would hide the content it is meant to point at.
+
 fn main() {
+    #[cfg(target_os = "macos")]
+    run();
+    #[cfg(not(target_os = "macos"))]
+    println!("focus: skipped, no offscreen renderer");
+}
+
+#[cfg(target_os = "macos")]
+fn run() {
     use gpui_kit::AppContext as _;
     use gpui_kit::test::TestWindowExt as _;
     use prism_tokens::{ColorMode, VisualLanguage};
@@ -58,6 +67,7 @@ fn main() {
 
 /// Share of pixels that changed around the border of `bounds` (just inside
 /// or just outside, whichever shows the ring) and more than five points in.
+#[cfg(target_os = "macos")]
 fn changed(
     before: &prism_visual::RgbaImage,
     after: &prism_visual::RgbaImage,
@@ -92,6 +102,7 @@ fn changed(
     (share(inside).max(share(outside)), share(middle))
 }
 
+#[cfg(target_os = "macos")]
 mod view {
     use gpui_kit::{
         Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div, px,

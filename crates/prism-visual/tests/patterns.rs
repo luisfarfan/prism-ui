@@ -1,5 +1,14 @@
 //! The page patterns: no defects at any width, language, mode or density.
+
 fn main() {
+    #[cfg(target_os = "macos")]
+    run();
+    #[cfg(not(target_os = "macos"))]
+    println!("patterns: skipped, no offscreen renderer");
+}
+
+#[cfg(target_os = "macos")]
+fn run() {
     use gpui_kit::AppContext as _;
     use prism_tokens::{ColorMode, Density, VisualLanguage};
     use prism_visual::{Scene, Suite};
@@ -25,6 +34,7 @@ fn main() {
     suite.finish();
 }
 
+#[cfg(target_os = "macos")]
 mod view {
     use gpui_kit::{Context, IntoElement, ParentElement as _, Render, Styled as _, Window, px};
     use prism_components::navigation::*;

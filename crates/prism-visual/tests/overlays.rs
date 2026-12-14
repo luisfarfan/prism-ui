@@ -1,5 +1,14 @@
 //! Transient surfaces over a page: palette, dialog, toast and menus.
+
 fn main() {
+    #[cfg(target_os = "macos")]
+    run();
+    #[cfg(not(target_os = "macos"))]
+    println!("overlays: skipped, no offscreen renderer");
+}
+
+#[cfg(target_os = "macos")]
+fn run() {
     use gpui_kit::component::command::{CommandGroup, CommandItem};
     use gpui_kit::{App, AppContext as _, Window};
     use prism_components::*;
@@ -59,8 +68,10 @@ fn main() {
     suite.finish();
 }
 
+#[cfg(target_os = "macos")]
 struct Empty;
 
+#[cfg(target_os = "macos")]
 impl gpui_kit::Render for Empty {
     fn render(
         &mut self,
