@@ -10,6 +10,34 @@ pub const MAX_MISMATCH: f64 = 0.001;
 /// Per-channel difference below which two pixels count as equal.
 pub const TOLERANCE: u8 = 3;
 
+/// The file, next to the goldens, naming the system they were recorded on.
+pub const SYSTEM_FILE: &str = "SYSTEM";
+
+/// This system, as goldens are keyed: the macOS major version, else the OS.
+/// Text rasterization changes between macOS releases, so pixels recorded on
+/// one are not a reference for another.
+pub fn system() -> String {
+    if cfg!(target_os = "macos")
+        && let Ok(out) = std::process::Command::new("sw_vers")
+            .arg("-productVersion")
+            .output()
+        && let Some(major) = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .split('.')
+            .next()
+        && !major.is_empty()
+    {
+        return format!("macos-{major}");
+    }
+    std::env::consts::OS.to_owned()
+}
+
+/// Whether the goldens in `dir` were recorded on this system and can be
+/// compared pixel for pixel. Goldens with no record of their system always are.
+pub fn comparable(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join(SYSTEM_FILE)).map_or(true, |s| s.trim() == system())
+}
+
 /// Whether `PRISM_UPDATE_GOLDENS` asks to record instead of compare.
 pub fn updating() -> bool {
     std::env::var_os("PRISM_UPDATE_GOLDENS").is_some()
@@ -43,14 +71,19 @@ pub fn mismatch(a: &RgbaImage, b: &RgbaImage, tolerance: u8) -> (f64, RgbaImage)
 
 /// Compares `image` with `golden`, or records it under
 /// `PRISM_UPDATE_GOLDENS=1`. On mismatch writes `<stem>-diff.png` to `out`.
+/// Goldens recorded on another system (see [`comparable`]) are not compared.
 pub fn check(image: &RgbaImage, golden: &Path, out: &Path) -> Result<()> {
     if updating() {
         if let Some(dir) = golden.parent() {
             std::fs::create_dir_all(dir)?;
+            std::fs::write(dir.join(SYSTEM_FILE), format!("{}\n", system()))?;
         }
         return image
             .save(golden)
             .with_context(|| format!("writing {}", golden.display()));
+    }
+    if golden.parent().is_some_and(|dir| !comparable(dir)) {
+        return Ok(());
     }
     if !golden.exists() {
         bail!(

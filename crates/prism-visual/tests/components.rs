@@ -140,6 +140,13 @@ mod rendering {
     }
 
     pub fn run() {
+        let comparable = golden::comparable(&golden_dir());
+        if !comparable {
+            println!(
+                "rendering: goldens were recorded on another macOS release; checking determinism and distinctness only (this is {})",
+                golden::system()
+            );
+        }
         let mut failures = Vec::new();
         let mut renders = Vec::new();
         for language in VisualLanguage::ALL {
@@ -158,7 +165,8 @@ mod rendering {
                 assert!(image == again, "{name}: rendering is not deterministic");
                 let golden = golden_dir().join(format!("{name}.png"));
                 match golden::check(&image, &golden, &out_dir()) {
-                    Ok(()) => println!("rendering: {name} ok"),
+                    Ok(()) if comparable => println!("rendering: {name} ok"),
+                    Ok(()) => {}
                     Err(error) => {
                         let actual = out_dir().join(format!("{name}-actual.png"));
                         image.save(actual).unwrap();

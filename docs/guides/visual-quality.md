@@ -63,7 +63,10 @@ controls and any element registered with `.test_support()`.
 `Suite::allow(rule, subject)` accepts a known finding. Write the reason next
 to it. `Suite::goldens(dir)` also compares pixels: keep those for a few stable
 views, since every intended change has to be re-recorded with
-`PRISM_UPDATE_GOLDENS=1`.
+`PRISM_UPDATE_GOLDENS=1`. Recording also writes the macOS release to a
+`SYSTEM` file beside the goldens; on another release (CI's runner, for one)
+text rasterizes differently, so pixels are not compared there, and the
+structural audit still runs.
 
 ## What it cannot find
 
