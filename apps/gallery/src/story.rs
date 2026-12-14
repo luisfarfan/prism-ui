@@ -1,40 +1,17 @@
 //! Gallery page scaffolding, composed from PRISM components.
 
 use prism_ui::gpui::{
-    AnyElement, App, Div, IntoElement, ParentElement, SharedString, Styled, div, px,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement, SharedString,
+    Styled, div, px,
 };
 use prism_ui::prelude::*;
 
-/// A padded page column with a large title.
+/// A page of stories; scrolling starts at the top of every page.
 pub fn page(title: &str, subtitle: &str, children: Vec<AnyElement>) -> AnyElement {
-    div()
-        .w_full()
-        .flex()
-        .justify_center()
-        .child(
-            div()
-                .w_full()
-                .max_w(px(1080.))
-                .px(px(32.))
-                .pt(px(12.))
-                .pb(px(48.))
-                .flex()
-                .flex_col()
-                .gap(px(24.))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(6.))
-                        .child(Text::large_title(title.to_string()))
-                        .child(
-                            div()
-                                .max_w(px(720.))
-                                .child(Text::secondary(subtitle.to_string())),
-                        ),
-                )
-                .children(children),
-        )
+    Page::new(SharedString::from(title.to_string()), title.to_string())
+        .description(subtitle.to_string())
+        .max_width(1040.)
+        .children(children)
         .into_any_element()
 }
 
@@ -59,17 +36,16 @@ pub fn story(
     code: &str,
     cx: &App,
 ) -> AnyElement {
-    let c = *cx.prism().colors();
-    let g = cx.prism().tokens().geometry;
-    Card::new(SharedString::from(format!("story-{id}")))
-        .title(title.to_string())
-        .subtitle(description.to_string())
+    Section::new(title.to_string())
+        .description(description.to_string())
         .child(
+            // An outline, so what it shows can rise from the page itself.
             div()
-                .w_full()
+                .id(SharedString::from(format!("story-{id}")))
                 .p(px(20.))
-                .rounded(px(g.radius_md))
-                .bg(c.surface_sunken.hsla())
+                .rounded(px(cx.prism().tokens().geometry.card_radius))
+                .border_1()
+                .border_color(cx.prism().colors().border.hsla())
                 .child(preview),
         )
         .child(code_block(code, cx))
@@ -85,8 +61,6 @@ pub fn code_block(code: &str, cx: &App) -> AnyElement {
         .p(px(12.))
         .rounded(px(g.radius_sm))
         .bg(c.code_background.hsla())
-        .border_1()
-        .border_color(c.border.hsla())
         .children(code.trim().lines().map(|l| Text::mono(l.to_string())))
         .into_any_element()
 }
@@ -99,12 +73,6 @@ pub fn row() -> Div {
 /// A vertical stack.
 pub fn stack(gap: f32) -> Div {
     div().flex().flex_col().gap(px(gap))
-}
-
-/// A responsive grid of fixed-min-width columns.
-pub fn grid(min: f32) -> Div {
-    let _ = min;
-    div().flex().flex_wrap().gap(px(16.))
 }
 
 /// A labeled key/value line used in diagnostics.

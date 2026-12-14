@@ -39,4 +39,4 @@ at WCAG AA or better; `Rgba::contrast(other)` gives the ratio of a pair.
 Built-in languages are an enum on purpose (ADR 0006): adding one touches token
 generation (`prism-tokens`), default materials (`prism-materials`), the motion
 scheme (`prism-motion`) and per-language branches in components. Add a golden
-to `tests/rendering.rs` and the Gallery selector.
+to `crates/prism-visual/tests/components.rs` and the Gallery selector.

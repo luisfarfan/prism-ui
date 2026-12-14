@@ -5,7 +5,7 @@
 2. **Dependencies.**
    ```toml
    [dependencies]
-   prism-ui = "0.3"
+   prism-ui = "0.4"
    # GPUI's derive macros look up `gpui-kit` by name in *your* manifest:
    gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }
    ```

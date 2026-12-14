@@ -23,7 +23,7 @@ pub fn window_options(title: &str, window_size: Size<f32>, cx: &App) -> WindowOp
         titlebar: Some(TitlebarOptions {
             title: Some(title.to_string().into()),
             appears_transparent: true,
-            traffic_light_position: Some(point(px(18.0), px(18.0))),
+            traffic_light_position: Some(point(px(19.0), px(17.0))),
         }),
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_background: cx.prism().window_background(),

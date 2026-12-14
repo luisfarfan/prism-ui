@@ -52,9 +52,12 @@ use gpui_kit::{App, Entity, Render, Size, TaskExt as _, Window};
 
 /// Everything an application view usually needs.
 pub mod prelude {
+    pub use crate::components::collection::*;
     pub use crate::components::controls::*;
     pub use crate::components::display::*;
     pub use crate::components::engineering::*;
+    pub use crate::components::forms::*;
+    pub use crate::components::layout::*;
     pub use crate::components::motion::{
         Animated, CubicBezier, Edge, MotionRole, MotionScheme, Spring, Transition, animated_value,
         appear, appear_with,
@@ -64,7 +67,8 @@ pub mod prelude {
     pub use crate::components::shell::*;
     pub use crate::components::{
         ActivePrism, CustomLanguage, Icon, IconName, NativeOverlay, OverlayOptions, Prism,
-        PrismSettings, Side, Surface, Symbol, Text, TextRole, ToHsla, Tone, scroll_scope,
+        PrismSettings, Side, Surface, Symbol, Text, TextRole, ToHsla, Tone, audited_text,
+        code_spans, scroll_scope,
     };
     pub use crate::materials::{
         Material, PerformancePolicy, Placement, Realization, Resolution, SurfaceRole,

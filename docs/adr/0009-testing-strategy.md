@@ -7,7 +7,7 @@
 2. **Behavior + accessibility**: `tests/ui.rs` mounts real PRISM components
    in GPUI test windows, clicks and presses keys, and asserts state, roles,
    accessible names, disabled handling and focus in every language.
-3. **Visual regression**: `tests/rendering.rs` renders a component sheet with
+3. **Visual regression**: `prism-visual/tests/components.rs` renders a component sheet with
    GPUI's real offscreen renderer for 4 languages × 2 appearances, checks
    determinism, compares against PNG goldens (tolerance 3/255, ≤0.1% pixels)
    and asserts all eight renders differ.

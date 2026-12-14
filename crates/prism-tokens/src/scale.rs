@@ -93,7 +93,7 @@ impl TypeScale {
         use Weight as W;
         let factor = base / 13.0;
         let (title_w, headline_w) = match language {
-            VisualLanguage::LiquidGlass => (W::BOLD, W::SEMIBOLD),
+            VisualLanguage::LiquidGlass => (W::SEMIBOLD, W::SEMIBOLD),
             VisualLanguage::MaterialExpressive => (W::MEDIUM, W::MEDIUM),
             VisualLanguage::Professional => (W::SEMIBOLD, W::SEMIBOLD),
             VisualLanguage::Minimal => (W::SEMIBOLD, W::MEDIUM),
@@ -116,8 +116,8 @@ impl TypeScale {
             body: TextStyle::new(13.0, 18.0, W::REGULAR, 0.0),
             callout: TextStyle::new(12.0, 16.0, W::REGULAR, 0.0),
             subheadline: TextStyle::new(11.0, 14.0, W::REGULAR, 0.0),
-            footnote: TextStyle::new(10.0, 13.0, W::REGULAR, 0.0),
-            caption: TextStyle::new(10.0, 13.0, W::MEDIUM, 0.1),
+            footnote: TextStyle::new(11.0, 15.0, W::REGULAR, 0.0),
+            caption: TextStyle::new(11.0, 14.0, W::MEDIUM, 0.0),
             mono: TextStyle::new(12.0, 17.0, W::REGULAR, 0.0),
         }
         .scaled(factor)
@@ -232,22 +232,22 @@ impl Geometry {
             VisualLanguage::LiquidGlass => Self {
                 radius_xs: 4.0,
                 radius_sm: 8.0,
-                radius_md: 12.0,
-                radius_lg: 18.0,
-                radius_xl: 26.0,
+                radius_md: 10.0,
+                radius_lg: 14.0,
+                radius_xl: 22.0,
                 control_shape: ControlShape::Pill,
                 control_radius: 9.0,
                 chip_radius: 999.0,
                 checkbox_radius: 5.0,
-                card_radius: 18.0,
-                popover_radius: 18.0,
-                dialog_radius: 26.0,
+                card_radius: 14.0,
+                popover_radius: 14.0,
+                dialog_radius: 22.0,
                 sidebar_radius: 18.0,
                 sidebar_inset: 8.0,
                 control_sm: h(24.0),
-                control_md: h(30.0),
-                control_lg: h(38.0),
-                control_padding: h(14.0),
+                control_md: h(28.0),
+                control_lg: h(36.0),
+                control_padding: h(13.0),
                 stroke: 1.0,
                 outlined: false,
                 focus_ring_width: 3.0,
@@ -374,13 +374,23 @@ impl Elevation {
             spread: 0.0,
             color: Rgba::BLACK.with_alpha(alpha),
         };
+        // A half-point contact line: it keeps the silhouette of a floating
+        // surface crisp over content of the same tone, where blur alone
+        // looks smeared.
+        let contact = |alpha: f32| Shadow {
+            x: 0.0,
+            y: 0.0,
+            blur: 0.0,
+            spread: 0.5,
+            color: Rgba::BLACK.with_alpha(alpha),
+        };
         Self {
             levels: [
                 vec![],
-                vec![s(1.0, 2.0, a * 0.8)],
-                vec![s(2.0, 6.0, a * 0.7), s(1.0, 2.0, a * 0.5)],
-                vec![s(8.0, 24.0, a * 0.9), s(2.0, 6.0, a * 0.5)],
-                vec![s(18.0, 48.0, a * 1.3), s(4.0, 12.0, a * 0.6)],
+                vec![s(1.0, 2.0, a * 0.55), contact(a * 0.45)],
+                vec![s(2.0, 8.0, a * 0.7), contact(a * 0.8)],
+                vec![s(12.0, 32.0, a * 0.95), s(2.0, 6.0, a * 0.5), contact(a)],
+                vec![s(24.0, 64.0, a * 1.2), s(6.0, 16.0, a * 0.6), contact(a)],
             ],
         }
     }
@@ -409,7 +419,7 @@ mod tests {
         let pro = Geometry::new(VisualLanguage::Professional, Density::Regular);
         assert_eq!(glass.control_shape, ControlShape::Pill);
         assert_eq!(pro.control_shape, ControlShape::Rounded);
-        assert!(glass.card_radius > pro.card_radius * 2.0);
+        assert!(glass.card_radius > pro.card_radius * 1.5);
         assert!(glass.sidebar_inset > 0.0 && pro.sidebar_inset == 0.0);
         assert_eq!(glass.control_corner(30.0), 15.0);
     }

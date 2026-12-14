@@ -2,7 +2,7 @@
 //! appearance with GPUI's real offscreen renderer (Metal on macOS) and compares
 //! the pixels with checked-in goldens.
 //!
-//! Run: `cargo test -p prism-components --features test-support --test rendering`
+//! Run: `cargo test -p prism-visual --test components`
 //! Update goldens after an intended visual change: `PRISM_UPDATE_GOLDENS=1 …`.
 //! On mismatch the actual image and a diff are written to
 //! `target/prism-visual/`.
@@ -19,16 +19,14 @@ fn main() {
 
 #[cfg(target_os = "macos")]
 mod rendering {
-    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
-        AnyWindowHandle, AppContext, Context, HeadlessAppContext, IntoElement, ParentElement,
-        Render, Styled, Window, WindowBounds, WindowOptions, assets::AllAssets, div, px, size,
+        AppContext as _, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
     };
-    use image::RgbaImage;
     use prism_components::*;
     use prism_materials::{Material, SurfaceRole};
     use prism_tokens::{ColorMode, VisualLanguage};
-    use std::{path::PathBuf, sync::Arc};
+    use prism_visual::{RgbaImage, Scene, Severity, Stage, audit::audit, golden};
+    use std::path::PathBuf;
 
     const W: f32 = 560.;
     const H: f32 = 420.;
@@ -65,8 +63,8 @@ mod rendering {
                         .flex()
                         .gap_4()
                         .items_center()
-                        .child(Switch::new("s1").checked(true))
-                        .child(Switch::new("s2"))
+                        .child(Switch::new("s1").accessibility_label("On").checked(true))
+                        .child(Switch::new("s2").accessibility_label("Off"))
                         .child(Checkbox::new("c1").checked(true).label("Checked"))
                         .child(Radio::new("r1", "Radio").checked(true))
                         .child(
@@ -118,65 +116,17 @@ mod rendering {
         }
     }
 
-    fn context() -> HeadlessAppContext {
-        let mut cx = HeadlessAppContext::with_platform(
-            gpui_kit::platform::current_platform(true).text_system(),
-            Arc::new(AllAssets),
-            gpui_kit::platform::current_headless_renderer,
-        );
-        cx.update(gpui_kit::init);
-        cx
-    }
-
-    fn ready<T: 'static>(task: gpui_kit::Task<T>) -> T {
-        use std::future::Future as _;
-        let mut task = std::pin::pin!(task);
-        match task
-            .as_mut()
-            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
-        {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the task has not finished"),
-        }
-    }
-
     fn render(language: VisualLanguage, mode: ColorMode) -> RgbaImage {
-        let mut cx = context();
-        cx.update(|cx| {
-            // Pin accessibility so the machine's settings cannot change pixels.
-            let settings = PrismSettings {
-                reduce_transparency: Some(false),
-                reduce_motion: Some(true),
-                increase_contrast: Some(false),
-                ..PrismSettings::default().language(language).color_mode(mode)
-            };
-            Prism::init(settings, cx);
-        });
-        let opening = cx.update(|cx| {
-            gpui_kit::open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(gpui_kit::Bounds {
-                        origin: Default::default(),
-                        size: size(px(W), px(H)),
-                    })),
-                    focus: false,
-                    show: false,
-                    ..Default::default()
-                },
-                cx,
-                |_, cx| cx.new(|_| Sheet),
-            )
-        });
-        cx.run_until_parked();
-        let (handle, _) = ready(opening).expect("window opens");
-        let handle: AnyWindowHandle = handle;
-        // Two frames: the first registers keyed animation state at its target.
-        for _ in 0..2 {
-            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
-                .unwrap();
-        }
-        cx.capture_screenshot(handle)
-            .expect("offscreen rendering must be available")
+        let scene = Scene::new(language, mode).size(W, H).scale(1.0);
+        let shot = Stage::open(scene, |_, cx| cx.new(|_| Sheet))
+            .and_then(|mut stage| stage.shot())
+            .expect("offscreen rendering must be available");
+        let defects: Vec<_> = audit(&shot)
+            .into_iter()
+            .filter(|f| f.severity() == Severity::Defect)
+            .collect();
+        assert!(defects.is_empty(), "{language:?} {mode:?}: {defects:#?}");
+        shot.image
     }
 
     fn golden_dir() -> PathBuf {
@@ -189,30 +139,14 @@ mod rendering {
         dir
     }
 
-    /// Fraction of pixels whose channels differ by more than `tolerance`.
-    fn mismatch(a: &RgbaImage, b: &RgbaImage, tolerance: u8) -> (f64, RgbaImage) {
-        assert_eq!(a.dimensions(), b.dimensions(), "image size changed");
-        let mut diff = RgbaImage::new(a.width(), a.height());
-        let mut bad = 0u64;
-        for (x, y, pa) in a.enumerate_pixels() {
-            let pb = b.get_pixel(x, y);
-            let off =
-                pa.0.iter()
-                    .zip(pb.0.iter())
-                    .any(|(p, q)| p.abs_diff(*q) > tolerance);
-            if off {
-                bad += 1;
-                diff.put_pixel(x, y, image::Rgba([255, 0, 255, 255]));
-            } else {
-                let l = (pa.0[0] as u16 + pa.0[1] as u16 + pa.0[2] as u16) / 3 / 4;
-                diff.put_pixel(x, y, image::Rgba([l as u8, l as u8, l as u8, 255]));
-            }
-        }
-        (bad as f64 / (a.width() * a.height()) as f64, diff)
-    }
-
     pub fn run() {
-        let update = std::env::var_os("PRISM_UPDATE_GOLDENS").is_some();
+        let comparable = golden::comparable(&golden_dir());
+        if !comparable {
+            println!(
+                "rendering: goldens were recorded on another macOS release; checking determinism and distinctness only (this is {})",
+                golden::system()
+            );
+        }
         let mut failures = Vec::new();
         let mut renders = Vec::new();
         for language in VisualLanguage::ALL {
@@ -229,32 +163,14 @@ mod rendering {
                 let image = render(language, mode);
                 let again = render(language, mode);
                 assert!(image == again, "{name}: rendering is not deterministic");
-                let path = golden_dir().join(format!("{name}.png"));
-                if update {
-                    image.save(&path).unwrap();
-                    println!("rendering: wrote golden {}", path.display());
-                } else if !path.exists() {
-                    image
-                        .save(out_dir().join(format!("{name}-actual.png")))
-                        .unwrap();
-                    failures.push(format!(
-                        "{name}: no golden; run with PRISM_UPDATE_GOLDENS=1"
-                    ));
-                } else {
-                    let golden = image::open(&path).unwrap().to_rgba8();
-                    let (fraction, diff) = mismatch(&image, &golden, 3);
-                    if fraction > 0.001 {
-                        image
-                            .save(out_dir().join(format!("{name}-actual.png")))
-                            .unwrap();
-                        diff.save(out_dir().join(format!("{name}-diff.png")))
-                            .unwrap();
-                        failures.push(format!("{name}: {:.3}% of pixels differ", fraction * 100.0));
-                    } else {
-                        println!(
-                            "rendering: {name} matches golden ({:.4}% off)",
-                            fraction * 100.0
-                        );
+                let golden = golden_dir().join(format!("{name}.png"));
+                match golden::check(&image, &golden, &out_dir()) {
+                    Ok(()) if comparable => println!("rendering: {name} ok"),
+                    Ok(()) => {}
+                    Err(error) => {
+                        let actual = out_dir().join(format!("{name}-actual.png"));
+                        image.save(actual).unwrap();
+                        failures.push(format!("{name}: {error:#}"));
                     }
                 }
                 renders.push((name, image));
@@ -263,7 +179,7 @@ mod rendering {
         // Every language/appearance pair must look different from every other.
         for i in 0..renders.len() {
             for j in i + 1..renders.len() {
-                let (fraction, _) = mismatch(&renders[i].1, &renders[j].1, 3);
+                let (fraction, _) = golden::mismatch(&renders[i].1, &renders[j].1, 3);
                 assert!(
                     fraction > 0.01,
                     "{} and {} render (almost) the same",

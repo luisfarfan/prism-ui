@@ -86,7 +86,7 @@ workflow for them exists but has not been executed yet (see
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` | pass, 0 warnings |
 | Unit + doc tests | `cargo test --workspace` | pass (counts below) |
 | Behavior / accessibility | `cargo test -p prism-components --test ui` | 8 / 8 pass |
-| Visual regression | `cargo test -p prism-components --test rendering` | 8 / 8 goldens match |
+| Visual regression | `cargo test -p prism-visual --test components` | 8 / 8 goldens match |
 | Native lifecycle | `cargo test -p prism-components --test native_lifecycle` | pass |
 | Licenses / advisories / bans / sources | `cargo deny check` | all four ok |
 | Benchmarks | `cargo bench -p prism-ui --bench core` | below |
@@ -108,7 +108,7 @@ workflow for them exists but has not been executed yet (see
 
 ### Visual regression
 
-Goldens live in `crates/prism-components/tests/golden/`. A render must be
+Goldens live in `crates/prism-visual/tests/golden/`. A render must be
 identical on two passes, then match its golden (per-channel tolerance 3, at
 most 0.1% of pixels). Every language/mode pair must differ from every other.
 Goldens were re-recorded after the review fixes (kbd radius from tokens,

@@ -82,7 +82,7 @@ jobs:
         run: cargo build --workspace --all-targets $BACKEND_ARGS
       - name: Test
         shell: bash
-        # tests/rendering.rs compares goldens only on macOS (Metal renderer).
+        # prism-visual captures only on macOS (Metal renderer); elsewhere it skips.
         run: cargo test --workspace $BACKEND_ARGS
       - name: Doc tests and examples compile
         shell: bash

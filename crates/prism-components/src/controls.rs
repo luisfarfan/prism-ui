@@ -16,7 +16,7 @@ use prism_tokens::{Rgba, VisualLanguage};
 
 use crate::icon::{Icon, IconName};
 use crate::motion::{MotionRole, animated_value};
-use crate::text::weight;
+use crate::text::{label, weight};
 use crate::theme::{ActivePrism, ToHsla};
 
 pub(crate) type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -47,7 +47,7 @@ impl ControlSize {
         }
     }
 
-    fn text_size(self, cx: &App) -> f32 {
+    pub fn text_size(self, cx: &App) -> f32 {
         let t = &cx.prism().tokens().typography;
         match self {
             ControlSize::Small => t.callout.size,
@@ -109,6 +109,38 @@ impl ButtonVariant {
     }
 }
 
+/// The light a raised control or surface catches on its top edge. Drawn as
+/// an inset shadow, so it takes no layout space.
+pub(crate) fn top_highlight(color: Rgba) -> gpui_kit::BoxShadow {
+    gpui_kit::BoxShadow {
+        color: color.hsla(),
+        offset: gpui_kit::point(px(0.), px(1.)),
+        blur_radius: px(0.),
+        spread_radius: px(0.),
+        inset: true,
+    }
+}
+
+/// A help tag: what a control does and, when it has one, its shortcut.
+pub(crate) fn tooltip(
+    text: SharedString,
+    shortcut: Option<SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> gpui_kit::AnyView + 'static {
+    move |window, cx| {
+        let (text, shortcut) = (text.clone(), shortcut.clone());
+        gpui_kit::component::tooltip::Tooltip::element(move |_, cx| {
+            let size = cx.prism().tokens().typography.callout.size;
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(label(text.clone(), size).text_size(px(size)))
+                .children(shortcut.clone().map(crate::display::Kbd::new))
+        })
+        .build(window, cx)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Paint {
     bg: Rgba,
@@ -138,9 +170,9 @@ fn paint(variant: ButtonVariant, cx: &App) -> Paint {
         },
         ButtonVariant::Tonal => Paint {
             bg: c.accent_subtle,
-            hover: c.accent.with_alpha(0.22).over(c.surface),
-            pressed: c.accent.with_alpha(0.3).over(c.surface),
-            fg: c.accent_text,
+            hover: c.accent.with_alpha(0.24).over(c.surface),
+            pressed: c.accent.with_alpha(0.32).over(c.surface),
+            fg: c.on_accent_subtle,
             border: None,
         },
         ButtonVariant::Outline => Paint {
@@ -174,26 +206,60 @@ fn paint(variant: ButtonVariant, cx: &App) -> Paint {
     }
 }
 
-/// Applies the language's focus ring to a focusable element.
-/// Keyboard focus indicator: a double ring drawn with shadows (no layout
-/// shift). An inset ring in the background color separates it from filled
-/// controls (a Primary button's accent fill); an outer ring in the opaque
-/// accent separates it from the surroundings. Visible on any fill.
-pub(crate) fn focus_ring<E: Styled + gpui_kit::InteractiveElement>(el: E, cx: &App) -> E {
+/// Keyboard focus indicator, drawn with shadows (no layout shift) inside the
+/// control, where no scrolling parent cuts it: an accent band and a hairline
+/// of background.
+pub(crate) fn focus_ring<E: Styled + gpui_kit::InteractiveElement + ParentElement>(
+    el: E,
+    cx: &App,
+) -> E {
+    ring(el, false, cx)
+}
+
+/// Room for a focus ring around a mark and its label, without moving them.
+fn breathing_room<E: Styled>(el: E, cx: &App) -> E {
+    el.px(px(6.0))
+        .mx(px(-6.0))
+        .py(px(4.0))
+        .my(px(-4.0))
+        .rounded(px(cx.prism().tokens().geometry.radius_sm))
+}
+
+/// [`focus_ring`] around a control with an opaque fill, which an inner accent
+/// band could not be told from. Only for opaque fills: GPUI paints an outer
+/// shadow under the whole element, so a transparent one (a list, a ghost
+/// button) would turn into a solid accent block.
+fn focus_ring_outside<E: Styled + gpui_kit::InteractiveElement + ParentElement>(
+    el: E,
+    cx: &App,
+) -> E {
+    ring(el, true, cx)
+}
+
+fn ring<E: Styled + gpui_kit::InteractiveElement + ParentElement>(
+    el: E,
+    outside: bool,
+    cx: &App,
+) -> E {
+    let el = crate::probe::control(el);
     let c = cx.prism().colors();
-    let ring = c.focus_ring.with_alpha(1.0).hsla();
+    let accent = c.focus_ring.with_alpha(1.0).hsla();
     let gap = c.background.hsla();
     let width = px(cx.prism().tokens().geometry.focus_ring_width);
-    let shadow = |color, spread, inset| gpui_kit::BoxShadow {
+    let band = |color, spread| gpui_kit::BoxShadow {
         color,
         offset: gpui_kit::point(px(0.), px(0.)),
         blur_radius: px(0.),
         spread_radius: spread,
-        inset,
+        inset: !outside,
     };
-    el.focus_visible(move |s| {
-        s.shadow(vec![shadow(ring, width, false), shadow(gap, px(1.5), true)])
-    })
+    // Later bands paint over earlier ones.
+    let bands = if outside {
+        vec![band(accent, width + px(1.5)), band(gap, px(1.5))]
+    } else {
+        vec![band(gap, width + px(1.)), band(accent, width)]
+    };
+    el.focus_visible(move |s| s.shadow(bands))
 }
 
 /// A push button.
@@ -214,6 +280,9 @@ pub struct Button {
     selected: bool,
     full_width: bool,
     tooltip_label: Option<SharedString>,
+    tooltip: Option<SharedString>,
+    shortcut: Option<SharedString>,
+    show_shortcut: bool,
     on_click: Option<ClickHandler>,
 }
 
@@ -231,6 +300,9 @@ impl Button {
             selected: false,
             full_width: false,
             tooltip_label: None,
+            tooltip: None,
+            shortcut: None,
+            show_shortcut: false,
             on_click: None,
         }
     }
@@ -293,6 +365,23 @@ impl Button {
         self.full_width = true;
         self
     }
+    /// Help tag shown on hover. Say what the button does, not its label again.
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
+        self
+    }
+    /// The shortcut that does the same (`"⌘R"`), shown in the help tag. The
+    /// application still binds it; this only teaches it.
+    pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
+        self.shortcut = Some(keys.into());
+        self
+    }
+    /// Also shows the shortcut inside the button, for the main actions of an
+    /// [`ActionBar`](crate::ActionBar) or a dialog.
+    pub fn show_shortcut(mut self) -> Self {
+        self.show_shortcut = true;
+        self
+    }
     /// Accessible name for icon-only buttons.
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.tooltip_label = Some(label.into());
@@ -319,16 +408,45 @@ impl RenderOnce for Button {
         let height = self.size.height(cx);
         let text_size = self.size.text_size(cx);
         let mut p = paint(self.variant, cx);
+        let colors = *prism.colors();
         if self.selected {
-            let c = cx.prism().colors();
             p = Paint {
-                bg: c.accent_subtle,
-                hover: c.accent_subtle,
-                pressed: c.accent_subtle,
-                fg: c.accent_text,
+                bg: colors.selected,
+                hover: colors.selected,
+                pressed: colors.pressed_layer,
+                fg: colors.text,
                 ..p
             };
         }
+        if self.disabled {
+            let quiet = !matches!(self.variant, ButtonVariant::Ghost | ButtonVariant::Link);
+            p = Paint {
+                bg: if quiet {
+                    colors.hover_layer
+                } else {
+                    Rgba::TRANSPARENT
+                },
+                fg: colors.text.with_alpha(0.42),
+                border: p
+                    .border
+                    .filter(|_| self.variant == ButtonVariant::Outline)
+                    .map(|b| b.with_alpha(b.a * 0.6)),
+                ..p
+            };
+        }
+        // Solid fills are raised: they catch light on top and sit on a
+        // contact shadow. Quiet variants stay flat.
+        let solid = !self.disabled
+            && !self.selected
+            && matches!(
+                self.variant,
+                ButtonVariant::Primary | ButtonVariant::Destructive
+            );
+        let raised = solid
+            && matches!(
+                language,
+                VisualLanguage::LiquidGlass | VisualLanguage::Professional
+            );
         let disabled = self.disabled || self.loading;
         let icon_only = self.label.is_none();
         let radius = g.control_corner(height);
@@ -347,7 +465,16 @@ impl RenderOnce for Button {
             VisualLanguage::Professional => FontWeight::NORMAL,
             _ => FontWeight::MEDIUM,
         };
-        let icon_size = text_size + 2.0;
+        // An icon alone carries the meaning, so it is drawn larger.
+        let icon_size = text_size + if icon_only { 3.0 } else { 1.0 };
+        let icon_fg = if icon_only && !self.selected && self.variant == ButtonVariant::Ghost {
+            colors.text_secondary
+        } else {
+            p.fg
+        };
+        let shortcut = self.shortcut.clone();
+        let help = self.tooltip.clone();
+        let inline_shortcut = self.shortcut.filter(|_| self.show_shortcut);
         let is_link = self.variant == ButtonVariant::Link;
         let on_click = self.on_click.clone();
 
@@ -373,43 +500,84 @@ impl RenderOnce for Button {
                     .hover(|s| s.bg(p.hover.hsla()))
                     .active(|s| s.bg(p.pressed.hsla()))
             })
+            .when(raised, |b| {
+                let mut shadow =
+                    crate::surface::box_shadows(cx.prism().tokens().elevation.level(1));
+                shadow.push(top_highlight(Rgba::WHITE.with_alpha(0.22)));
+                b.shadow(shadow)
+            })
+            .when_some(help, |b, text| b.tooltip(tooltip(text, shortcut)))
             .when(is_link && !disabled, |b| b.hover(|s| s.underline()))
-            .when(disabled, |b| b.opacity(0.45))
+            .when(self.loading, |b| b.opacity(0.6))
             .when_some(on_click, |b, handler| {
                 b.on_click(move |e, w, cx| handler(e, w, cx))
             });
-        let button = focus_ring(button, cx);
+        let button = if solid {
+            focus_ring_outside(button, cx)
+        } else {
+            focus_ring(button, cx)
+        };
 
         button
             .when(self.loading, |b| {
-                b.child(Spinner::new().size(icon_size).color(p.fg))
+                b.child(Spinner::new().size(icon_size).color(icon_fg))
             })
             .when_some(self.icon.filter(|_| !self.loading), |b, icon| {
-                b.child(Icon::new(icon).size(icon_size).color(p.fg))
+                b.child(Icon::new(icon).size(icon_size).color(icon_fg))
             })
-            .when_some(self.label, |b, label| b.child(label))
+            .when_some(self.label, |b, text| b.child(label(text, text_size)))
             .when_some(self.trailing_icon, |b, icon| {
-                b.child(Icon::new(icon).size(icon_size - 2.0).color(p.fg))
+                b.child(Icon::new(icon).size(icon_size).color(p.fg.with_alpha(0.75)))
+            })
+            .when_some(inline_shortcut, |b, keys| {
+                b.child(crate::display::Kbd::new(keys).on_fill(p.fg))
             })
     }
 }
 
-/// A square/circular icon-only button. Always provide an accessible label.
+impl gpui_kit::base::Selectable for Button {
+    fn selected(self, selected: bool) -> Self {
+        Button::selected(self, selected)
+    }
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+}
+
+/// A square/circular icon-only button. Its label is the accessible name and,
+/// since an icon alone has to be learned, also its help tag.
 #[derive(IntoElement)]
 pub struct IconButton(Button);
 
 impl IconButton {
     pub fn new(id: impl Into<ElementId>, icon: IconName, label: impl Into<SharedString>) -> Self {
+        let label = label.into();
         Self(
             Button::new(id, "")
                 .icon(icon)
                 .ghost()
+                .tooltip(label.clone())
                 .accessibility_label(label)
                 .icon_only(),
         )
     }
+    /// Replaces the help tag, which is the label by default.
+    pub fn tooltip(self, text: impl Into<SharedString>) -> Self {
+        Self(self.0.tooltip(text))
+    }
+    /// See [`Button::shortcut`].
+    pub fn shortcut(self, keys: impl Into<SharedString>) -> Self {
+        Self(self.0.shortcut(keys))
+    }
+    /// Shows a spinner in place of the icon and blocks activation.
+    pub fn loading(self, loading: bool) -> Self {
+        Self(self.0.loading(loading))
+    }
     pub fn variant(self, variant: ButtonVariant) -> Self {
         Self(self.0.variant(variant))
+    }
+    pub fn small(self) -> Self {
+        self.size(ControlSize::Small)
     }
     pub fn size(self, size: ControlSize) -> Self {
         Self(self.0.size(size))
@@ -422,6 +590,21 @@ impl IconButton {
     }
     pub fn on_click(self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         Self(self.0.on_click(handler))
+    }
+}
+
+impl gpui_kit::base::Selectable for IconButton {
+    fn selected(self, selected: bool) -> Self {
+        IconButton::selected(self, selected)
+    }
+    fn is_selected(&self) -> bool {
+        self.0.selected
+    }
+}
+
+impl From<IconButton> for Button {
+    fn from(button: IconButton) -> Self {
+        button.0
     }
 }
 
@@ -540,10 +723,11 @@ impl RenderOnce for Switch {
         let (w, h) = match (language, self.size) {
             (VisualLanguage::MaterialExpressive, _) => (52.0, 32.0),
             (VisualLanguage::Professional, ControlSize::Small) => (26.0, 15.0),
-            (VisualLanguage::Professional, _) => (32.0, 18.0),
-            (_, ControlSize::Small) => (32.0, 19.0),
-            (_, ControlSize::Medium) => (40.0, 24.0),
-            (_, ControlSize::Large) => (50.0, 30.0),
+            (VisualLanguage::Professional, ControlSize::Medium) => (32.0, 18.0),
+            (VisualLanguage::Professional, ControlSize::Large) => (40.0, 23.0),
+            (_, ControlSize::Small) => (30.0, 18.0),
+            (_, ControlSize::Medium) => (38.0, 22.0),
+            (_, ControlSize::Large) => (48.0, 28.0),
         };
         let c = *cx.prism().colors();
         let inset = 2.0;
@@ -576,7 +760,8 @@ impl RenderOnce for Switch {
             VisualLanguage::MaterialExpressive => {
                 c.text_secondary.mix(c.on_accent, t.clamp(0.0, 1.0))
             }
-            _ => c.knob,
+            // A very light accent (Minimal in dark mode) needs a dark knob.
+            _ => c.knob.mix(c.on_accent, t.clamp(0.0, 1.0)),
         };
         let border = (language == VisualLanguage::MaterialExpressive && !self.checked)
             .then_some(c.border_strong);
@@ -628,9 +813,11 @@ impl RenderOnce for Switch {
                     ),
             )
             .when_some(self.label, |s, l| {
-                s.child(div().text_color(c.text.hsla()).child(l))
+                s.child(
+                    label(l, cx.prism().tokens().typography.body.size).text_color(c.text.hsla()),
+                )
             });
-        focus_ring(switch, cx)
+        focus_ring(breathing_room(switch, cx), cx)
     }
 }
 
@@ -727,9 +914,9 @@ impl RenderOnce for Checkbox {
                     .rounded(px(radius))
                     .when(on, |d| d.bg(c.accent.hsla()))
                     .when(!on, |d| {
-                        d.bg(c.surface_raised.hsla())
+                        d.bg(c.control.hsla())
                             .border_1()
-                            .border_color(c.border_strong.hsla())
+                            .border_color(c.text_tertiary.hsla())
                     })
                     .when(matches!(self.state, CheckboxState::Checked), |d| {
                         d.child(
@@ -747,9 +934,11 @@ impl RenderOnce for Checkbox {
                     }),
             )
             .when_some(self.label, |s, l| {
-                s.child(div().text_color(c.text.hsla()).child(l))
+                s.child(
+                    label(l, cx.prism().tokens().typography.body.size).text_color(c.text.hsla()),
+                )
             });
-        focus_ring(checkbox, cx)
+        focus_ring(breathing_room(checkbox, cx), cx)
     }
 }
 
@@ -820,16 +1009,19 @@ impl RenderOnce for Radio {
                     .rounded_full()
                     .when(self.checked, |d| d.bg(c.accent.hsla()))
                     .when(!self.checked, |d| {
-                        d.bg(c.surface_raised.hsla())
+                        d.bg(c.control.hsla())
                             .border_1()
-                            .border_color(c.border_strong.hsla())
+                            .border_color(c.text_tertiary.hsla())
                     })
                     .when(self.checked, |d| {
                         d.child(div().size(px(6.0)).rounded_full().bg(c.on_accent.hsla()))
                     }),
             )
-            .child(div().text_color(c.text.hsla()).child(self.label));
-        focus_ring(radio, cx)
+            .child(
+                label(self.label, cx.prism().tokens().typography.body.size)
+                    .text_color(c.text.hsla()),
+            );
+        focus_ring(breathing_room(radio, cx), cx)
     }
 }
 
@@ -892,6 +1084,7 @@ impl RenderOnce for SegmentedControl {
         let c = *prism.colors();
         let g = prism.tokens().geometry;
         let language = prism.language();
+        let dark = prism.is_dark();
         let height = self.size.height(cx);
         let n = self.options.len().max(1);
         let thumb_shadow = crate::surface::box_shadows(prism.tokens().elevation.level(1));
@@ -907,41 +1100,36 @@ impl RenderOnce for SegmentedControl {
         let inner_r = (outer_r - pad).max(0.0);
         let (track, thumb, thumb_fg) = match language {
             VisualLanguage::MaterialExpressive => (c.surface, c.accent_subtle, c.accent_text),
+            // In dark mode a raised plane is barely lighter than the track,
+            // so the thumb is the pressed control fill instead.
+            _ if dark => (c.hover_layer, c.control_pressed, c.text),
             VisualLanguage::Professional => (c.surface_sunken, c.surface_raised, c.text),
             _ => (c.control, c.surface_raised, c.text),
         };
         let selected = self.selected;
         let on_select = self.on_select.clone();
+        let control_id = self.id.clone();
         let text_size = self.size.text_size(cx);
         let outlined = language == VisualLanguage::MaterialExpressive
             || language == VisualLanguage::Professional;
 
-        div()
-            .id(self.id.clone())
-            .role(gpui_kit::Role::RadioGroup)
+        // Equal columns sized by the widest option, so the indicator, which
+        // moves by whole columns, always lines up with its label.
+        let segments = div()
             .relative()
-            .flex()
-            .h(px(height))
-            .p(px(pad))
-            .rounded(px(outer_r))
-            .bg(track.hsla())
-            .when(outlined, |d| d.border_1().border_color(c.border.hsla()))
-            .when(self.full_width, |d| d.w_full())
+            .size_full()
+            .grid()
+            .grid_cols(n as u16)
             .child(
                 div()
                     .absolute()
-                    .top(px(pad))
-                    .bottom(px(pad))
+                    .top_0()
+                    .bottom_0()
                     .left(relative(pos / n as f32))
                     .w(relative(1.0 / n as f32))
-                    .px(px(pad))
-                    .child(
-                        div()
-                            .size_full()
-                            .rounded(px(inner_r))
-                            .bg(thumb.hsla())
-                            .shadow(thumb_shadow),
-                    ),
+                    .rounded(px(inner_r))
+                    .bg(thumb.hsla())
+                    .shadow(thumb_shadow),
             )
             .children(
                 self.options
@@ -951,7 +1139,10 @@ impl RenderOnce for SegmentedControl {
                         let on_select = on_select.clone();
                         let is_sel = i == selected;
                         let fg = if is_sel { thumb_fg } else { c.text_secondary };
-                        let tab = base::Button::new(("prism-segment", i))
+                        // Named after the control, so a test or a screen
+                        // reader can tell the segments of two controls apart.
+                        let segment: ElementId = (control_id.clone(), i.to_string()).into();
+                        let tab = base::Button::new(segment)
                             .role(gpui_kit::Role::RadioButton)
                             .selected(is_sel)
                             .aria_selected(is_sel)
@@ -964,18 +1155,13 @@ impl RenderOnce for SegmentedControl {
                             .aria_size_of_set(n)
                             .accessibility_label(label.clone())
                             .relative()
-                            .flex_1()
-                            .min_w(px(56.0))
+                            .min_w(px(48.0))
                             .h_full()
-                            .px(px(10.0))
+                            .px(px(12.0))
                             .gap(px(5.0))
                             .rounded(px(inner_r))
                             .text_size(px(text_size))
-                            .font_weight(if is_sel {
-                                weight(prism_tokens::Weight::SEMIBOLD)
-                            } else {
-                                FontWeight::MEDIUM
-                            })
+                            .font_weight(weight(prism_tokens::Weight::MEDIUM))
                             .text_color(fg.hsla())
                             .cursor_pointer()
                             .when(!is_sel, |b| b.hover(|s| s.text_color(c.text.hsla())))
@@ -985,10 +1171,21 @@ impl RenderOnce for SegmentedControl {
                             .when_some(icon, |b, icon| {
                                 b.child(Icon::new(icon).size(text_size + 1.0).color(fg))
                             })
-                            .child(label);
+                            .child(crate::text::label(label, text_size));
                         focus_ring(tab, cx).into_any_element()
                     }),
-            )
+            );
+        div()
+            .id(self.id)
+            .role(gpui_kit::Role::RadioGroup)
+            .flex_shrink_0()
+            .h(px(height))
+            .p(px(pad))
+            .rounded(px(outer_r))
+            .bg(track.hsla())
+            .when(outlined, |d| d.border_1().border_color(c.border.hsla()))
+            .when(self.full_width, |d| d.w_full())
+            .child(segments)
     }
 }
 

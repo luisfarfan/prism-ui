@@ -16,7 +16,7 @@ use crate::controls::focus_ring;
 use crate::icon::{Icon, IconName};
 use crate::motion::{MotionRole, animated_value};
 use crate::surface::Surface;
-use crate::text::{Text, TextRole, Tone};
+use crate::text::{Text, TextRole, Tone, label};
 use crate::theme::{ActivePrism, ToHsla};
 
 /// Semantic status used by badges, banners, toasts and logs.
@@ -91,6 +91,7 @@ pub struct Badge {
     status: Status,
     solid: bool,
     dot: bool,
+    plain: bool,
 }
 
 impl Badge {
@@ -100,6 +101,7 @@ impl Badge {
             status: Status::Neutral,
             solid: false,
             dot: false,
+            plain: false,
         }
     }
     pub fn status(mut self, status: Status) -> Self {
@@ -116,6 +118,14 @@ impl Badge {
         self.dot = true;
         self
     }
+    /// No fill: the dot and the word alone, in secondary ink. For states
+    /// repeated down a list or kept in a status bar, where a column of tinted
+    /// capsules would shout; the dot still says which is which.
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
+        self.dot = true;
+        self
+    }
 }
 
 impl RenderOnce for Badge {
@@ -128,18 +138,24 @@ impl RenderOnce for Badge {
         } else {
             (s.subtle, s.text)
         };
-        div()
+        let badge = div()
             .flex()
             .flex_shrink_0()
             .items_center()
             .gap(px(5.0))
-            .h(px(ty.line_height + 6.0))
-            .px(px(if pill { 8.0 } else { 6.0 }))
+            .h(px(ty.line_height + 5.0))
             .rounded(px(if pill { 999.0 } else { 4.0 }))
-            .bg(bg.hsla())
-            .text_color(fg.hsla())
+            .map(|d| {
+                if self.plain {
+                    d.text_color(cx.prism().colors().text_secondary.hsla())
+                } else {
+                    d.px(px(if pill { 8.0 } else { 6.0 }))
+                        .bg(bg.hsla())
+                        .text_color(fg.hsla())
+                }
+            })
             .text_size(px(ty.size))
-            .font_weight(FontWeight::SEMIBOLD)
+            .font_weight(FontWeight::MEDIUM)
             .when(self.dot, |d| {
                 d.child(
                     div()
@@ -148,7 +164,10 @@ impl RenderOnce for Badge {
                         .bg(if self.solid { fg } else { s.base }.hsla()),
                 )
             })
-            .child(self.label)
+            .child(label(self.label, ty.size));
+        // A badge hugs its text. The wrapper takes the stretch a column or a
+        // grid cell applies to its children.
+        div().flex().flex_shrink_0().child(badge)
     }
 }
 
@@ -199,9 +218,9 @@ impl RenderOnce for Chip {
         let h = (g.control_sm).max(24.0);
         let radius = g.chip_radius.min(h / 2.0);
         let (bg, fg, border) = if self.selected {
-            (c.accent_subtle, c.accent_text, c.accent.with_alpha(0.0))
+            (c.selected, c.text, c.border_strong)
         } else {
-            (Rgba::TRANSPARENT, c.text, c.border_strong)
+            (Rgba::TRANSPARENT, c.text_secondary, c.border)
         };
         let on_click = self.on_click.clone();
         let on_remove = self.on_remove.clone();
@@ -226,15 +245,14 @@ impl RenderOnce for Chip {
             .text_size(px(ty.size))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
-            .hover(|s| s.bg(c.hover_layer.over(c.surface).hsla()))
-            .when_some(on_click, |b, f| b.on_click(move |e, w, cx| f(e, w, cx)))
-            .when(self.selected && self.icon.is_none(), |b| {
-                b.child(Icon::new(IconName::Check).size(ty.size + 1.0).color(fg))
+            .when(!self.selected, |b| {
+                b.hover(|s| s.bg(c.hover_layer.hsla()).text_color(c.text.hsla()))
             })
+            .when_some(on_click, |b, f| b.on_click(move |e, w, cx| f(e, w, cx)))
             .when_some(self.icon, |b, i| {
                 b.child(Icon::new(i).size(ty.size + 1.0).color(fg))
             })
-            .child(self.label)
+            .child(label(self.label, ty.size))
             .when_some(on_remove, |b, f| {
                 // A real, focusable, labelled button so keyboard and
                 // VoiceOver users can remove the chip too.
@@ -276,6 +294,55 @@ impl Avatar {
     pub fn presence(mut self, status: Status) -> Self {
         self.presence = Some(status);
         self
+    }
+}
+
+/// An icon on a colored tile: the mark of an application, a command or a file
+/// type, so rows are told apart before they are read. For objects, not for
+/// navigation or status.
+#[derive(IntoElement)]
+pub struct IconTile {
+    icon: IconName,
+    hue: f32,
+    size: f32,
+}
+
+impl IconTile {
+    /// `hue` in degrees (OKLCH). Give each kind of object its own and keep it.
+    pub fn new(icon: IconName, hue: f32) -> Self {
+        Self {
+            icon,
+            hue,
+            size: 20.0,
+        }
+    }
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+}
+
+impl RenderOnce for IconTile {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        // The same in both modes, like an application's icon.
+        let p = prism_tokens::TonalPalette::new(self.hue, 0.15);
+        div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .size(px(self.size))
+            .rounded(px((self.size * 0.26).round()))
+            .bg(gpui_kit::linear_gradient(
+                180.0,
+                gpui_kit::linear_color_stop(p.tone(62.0).hsla(), 0.0),
+                gpui_kit::linear_color_stop(p.tone(48.0).hsla(), 1.0),
+            ))
+            .child(
+                Icon::new(self.icon)
+                    .size((self.size * 0.62).round())
+                    .color(prism_tokens::Rgba::WHITE),
+            )
     }
 }
 
@@ -477,34 +544,87 @@ impl RenderOnce for Separator {
     }
 }
 
-/// A keyboard shortcut hint, e.g. `Kbd::new("⌘K")`.
-pub struct Kbd(SharedString);
+/// A keyboard shortcut hint, one cap per key: `Kbd::new("⇧⌘K")`.
+pub struct Kbd {
+    keys: SharedString,
+    on_fill: Option<Rgba>,
+}
 
 impl Kbd {
     pub fn new(keys: impl Into<SharedString>) -> Self {
-        Self(keys.into())
+        Self {
+            keys: keys.into(),
+            on_fill: None,
+        }
     }
+
+    /// For a hint inside a solid control whose text color is `fg`.
+    pub(crate) fn on_fill(mut self, fg: Rgba) -> Self {
+        self.on_fill = Some(fg);
+        self
+    }
+}
+
+/// Splits `⇧⌘K` into `⇧`, `⌘`, `K`, and `Ctrl+Shift+F5` into its names.
+fn key_caps(keys: &str) -> Vec<SharedString> {
+    let mut caps = Vec::new();
+    let mut word = String::new();
+    for ch in keys.chars() {
+        let symbol = matches!(
+            ch,
+            '⌘' | '⌥' | '⇧' | '⌃' | '⏎' | '↩' | '⎋' | '⌫' | '⇥' | '␣'
+        ) || ('←'..='↓').contains(&ch);
+        let separator = ch == '+' || ch.is_whitespace();
+        if symbol || separator {
+            if !word.is_empty() {
+                caps.push(std::mem::take(&mut word).into());
+            }
+            if symbol {
+                caps.push(ch.to_string().into());
+            }
+        } else {
+            word.push(ch);
+        }
+    }
+    if !word.is_empty() {
+        caps.push(word.into());
+    }
+    caps
 }
 
 impl RenderOnce for Kbd {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = *cx.prism().colors();
         let ty = cx.prism().tokens().typography.caption;
+        let radius = cx.prism().tokens().geometry.radius_xs.max(4.0);
+        let height = ty.line_height + 3.0;
+        let (bg, fg) = match self.on_fill {
+            Some(fg) => (fg.with_alpha(0.16), fg),
+            None => (c.control, c.text_secondary),
+        };
         div()
-            .flex_shrink_0()
-            .px(px(5.0))
-            .py(px(1.0))
-            .min_w(px(18.0))
             .flex()
-            .justify_center()
-            .rounded(px(cx.prism().tokens().geometry.radius_xs))
-            .bg(c.surface_sunken.hsla())
-            .border_1()
-            .border_color(c.border.hsla())
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(2.0))
+            // The interface font has every modifier symbol; monospaced fonts
+            // usually lack them.
+            .font_family(cx.prism().ui_font())
+            .font_weight(FontWeight::MEDIUM)
             .text_size(px(ty.size))
-            .font_family(cx.prism().mono_font())
-            .text_color(c.text_secondary.hsla())
-            .child(self.0)
+            .text_color(fg.hsla())
+            .children(key_caps(&self.keys).into_iter().map(|key| {
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h(px(height))
+                    .min_w(px(height))
+                    .px(px(4.0))
+                    .rounded(px(radius))
+                    .bg(bg.hsla())
+                    .child(label(key, ty.size))
+            }))
     }
 }
 
@@ -514,6 +634,7 @@ pub struct ProgressBar {
     value: Option<f32>,
     status: Status,
     label: Option<SharedString>,
+    animate: bool,
 }
 
 impl ProgressBar {
@@ -524,6 +645,7 @@ impl ProgressBar {
             value: Some(value.clamp(0.0, 1.0)),
             status: Status::Accent,
             label: None,
+            animate: true,
         }
     }
     pub fn indeterminate(id: impl Into<ElementId>) -> Self {
@@ -532,6 +654,7 @@ impl ProgressBar {
             value: None,
             status: Status::Accent,
             label: None,
+            animate: true,
         }
     }
     pub fn status(mut self, status: Status) -> Self {
@@ -540,6 +663,13 @@ impl ProgressBar {
     }
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+    /// Whether a new value glides into place (default). Turn it off for
+    /// gauges that change on every refresh, such as memory or load: each
+    /// glide redraws the window, which an otherwise idle dashboard pays for.
+    pub fn animate(mut self, animate: bool) -> Self {
+        self.animate = animate;
         self
     }
 }
@@ -557,6 +687,9 @@ impl RenderOnce for ProgressBar {
         let color = self.status.colors(cx).base;
         let reduce = cx.prism().motion().reduce_motion;
         let shown = self.value.map(|v| {
+            if !self.animate {
+                return v;
+            }
             animated_value(
                 window,
                 cx,
@@ -710,6 +843,7 @@ pub struct Banner {
     title: SharedString,
     message: Option<SharedString>,
     action: Option<AnyElement>,
+    on_click: Option<(ElementId, crate::controls::ClickHandler)>,
 }
 
 impl Banner {
@@ -719,6 +853,7 @@ impl Banner {
             title: title.into(),
             message: None,
             action: None,
+            on_click: None,
         }
     }
     pub fn message(mut self, message: impl Into<SharedString>) -> Self {
@@ -729,6 +864,15 @@ impl Banner {
         self.action = Some(action.into_any_element());
         self
     }
+    /// Makes the whole banner open what it is about, with a trailing chevron.
+    pub fn on_click(
+        mut self,
+        id: impl Into<ElementId>,
+        f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some((id.into(), Rc::new(f)));
+        self
+    }
 }
 
 impl RenderOnce for Banner {
@@ -737,50 +881,84 @@ impl RenderOnce for Banner {
         let g = cx.prism().tokens().geometry;
         let ty = cx.prism().tokens().typography.clone();
         let c = *cx.prism().colors();
-        div()
-            .id("prism-banner")
-            .role(gpui_kit::Role::Alert)
-            .flex()
-            .items_start()
-            .gap(px(10.0))
-            .p(px(12.0))
-            .rounded(px(g.radius_md))
-            .bg(s.subtle.hsla())
-            .when(g.outlined, |d| {
-                d.border_1()
-                    .border_color(s.base.with_alpha(0.35).over(c.background).hsla())
-            })
-            .child(
-                div().pt(px(1.0)).child(
+        let name = self.title.clone();
+        let content = [
+            div()
+                .pt(px(1.0))
+                .child(
                     Icon::new(self.status.icon())
                         .size(ty.body.size + 3.0)
                         .color(s.text),
-                ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    // Let long titles wrap instead of widening the banner.
-                    .min_w_0()
-                    .gap(px(2.0))
-                    .child(
-                        div()
-                            .text_color(s.text.hsla())
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.title),
+                )
+                .into_any_element(),
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                // Let long titles wrap instead of widening the banner.
+                .min_w_0()
+                .gap(px(2.0))
+                .child(Text::new(self.title).weight(prism_tokens::Weight::SEMIBOLD))
+                .when_some(self.message, |d, m| {
+                    d.child(
+                        Text::new(m)
+                            .role(TextRole::Callout)
+                            .tone(Tone::Secondary)
+                            .code_spans(),
                     )
-                    .when_some(self.message, |d, m| {
-                        d.child(
-                            div()
-                                .text_color(c.text.hsla())
-                                .text_size(px(ty.callout.size))
-                                .child(m),
-                        )
-                    }),
-            )
-            .when_some(self.action, |d, a| d.child(a))
+                })
+                .into_any_element(),
+        ];
+        let frame = |gap: f32| {
+            div()
+                .flex()
+                .items_start()
+                .w_full()
+                .gap(px(gap))
+                .p(px(12.0))
+                .rounded(px(g.radius_md))
+        };
+        // A quiet wash: the icon and the title carry the status.
+        let fill = s.base.with_alpha(0.08);
+        let border = s.base.with_alpha(0.24);
+        match self.on_click {
+            None => frame(10.0)
+                .id("prism-banner")
+                .role(gpui_kit::Role::Alert)
+                .bg(fill.hsla())
+                .border_1()
+                .border_color(border.hsla())
+                .children(content)
+                .children(self.action)
+                .into_any_element(),
+            Some((id, f)) => {
+                let button = base::Button::new(id)
+                    .w_full()
+                    .items_start()
+                    .justify_start()
+                    .text_left()
+                    .gap(px(10.0))
+                    .p(px(12.0))
+                    .rounded(px(g.radius_md))
+                    .bg(fill.hsla())
+                    .border_1()
+                    .border_color(border.hsla())
+                    .cursor_pointer()
+                    .hover(|st| st.border_color(s.base.with_alpha(0.6).hsla()))
+                    .on_click(move |e, w, cx| f(e, w, cx))
+                    .accessibility_label(name)
+                    .children(content)
+                    .children(self.action)
+                    .child(
+                        div().pt(px(1.0)).child(
+                            Icon::new(IconName::ChevronRight)
+                                .size(ty.body.size + 2.0)
+                                .color(c.text_tertiary),
+                        ),
+                    );
+                focus_ring(button, cx).into_any_element()
+            }
+        }
     }
 }
 
@@ -837,7 +1015,7 @@ impl RenderOnce for EmptyState {
                     div()
                         .max_w(px(360.0))
                         .text_center()
-                        .child(Text::new(m).tone(Tone::Secondary)),
+                        .child(Text::new(m).tone(Tone::Secondary).code_spans()),
                 )
             })
             .when(!self.actions.is_empty(), |d| {
@@ -854,6 +1032,8 @@ pub struct Stat {
     delta: Option<(SharedString, bool)>,
     icon: Option<IconName>,
     spark: Vec<f32>,
+    caption: Option<SharedString>,
+    tone: Tone,
 }
 
 impl Stat {
@@ -869,7 +1049,20 @@ impl Stat {
             delta: None,
             icon: None,
             spark: vec![],
+            caption: None,
+            tone: Tone::Primary,
         }
+    }
+    /// What the number covers ("89% of finished runs").
+    pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
+        self.caption = Some(caption.into());
+        self
+    }
+    /// Colors the value. Keep it for values that need attention: if every
+    /// tile is colored, none is.
+    pub fn tone(mut self, tone: Tone) -> Self {
+        self.tone = tone;
+        self
     }
     /// Change indicator; `positive` colors it success or danger.
     pub fn delta(mut self, delta: impl Into<SharedString>, positive: bool) -> Self {
@@ -929,13 +1122,20 @@ impl RenderOnce for Stat {
                             .flex()
                             .flex_col()
                             .gap(px(4.0))
-                            .child(Text::new(self.value).role(TextRole::Title1))
+                            .child(Text::new(self.value).role(TextRole::Title1).tone(self.tone))
                             .when_some(self.delta, |d, (delta, pos)| {
                                 d.child(Text::new(delta).role(TextRole::Callout).tone(if pos {
                                     Tone::Success
                                 } else {
                                     Tone::Danger
                                 }))
+                            })
+                            .when_some(self.caption, |d, caption| {
+                                d.child(
+                                    Text::new(caption)
+                                        .role(TextRole::Footnote)
+                                        .tone(Tone::Secondary),
+                                )
                             }),
                     )
                     .when(!self.spark.is_empty(), |d| {
@@ -965,3 +1165,16 @@ crate::lite::lite_element!(
     EmptyState,
     Stat,
 );
+
+#[cfg(test)]
+mod tests {
+    use super::key_caps;
+
+    #[test]
+    fn shortcuts_split_into_caps() {
+        assert_eq!(key_caps("⇧⌘K"), ["⇧", "⌘", "K"]);
+        assert_eq!(key_caps("⌘↑"), ["⌘", "↑"]);
+        assert_eq!(key_caps("Ctrl+Shift+F5"), ["Ctrl", "Shift", "F5"]);
+        assert_eq!(key_caps("esc"), ["esc"]);
+    }
+}

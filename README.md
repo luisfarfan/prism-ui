@@ -115,7 +115,7 @@ Rust 1.100 or later. On macOS you also need Xcode with the Metal toolchain.
 
 ```toml
 [dependencies]
-prism-ui = "0.3"
+prism-ui = "0.4"
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }  # GPUI's macros need it by name
 ```
 

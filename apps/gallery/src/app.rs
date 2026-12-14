@@ -5,8 +5,8 @@ use std::time::Instant;
 
 use gpui_kit::{KeyBinding, actions};
 use prism_ui::gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, ParentElement, Render, ScrollHandle, SharedString,
+    Action as _, AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle,
+    Focusable, InteractiveElement, IntoElement, ParentElement, Render, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
 use prism_ui::kit::{
@@ -16,9 +16,12 @@ use prism_ui::kit::{
 use prism_ui::prelude::*;
 
 use crate::data::{self, DeployTable, Secret};
-use crate::pages;
+use crate::pages::{self, LauncherState, RunsState};
 
-actions!(prism_gallery, [OpenPalette, ToggleInspector, NextLanguage]);
+actions!(
+    prism_gallery,
+    [OpenPalette, ToggleInspector, NextLanguage, ToggleAppearance]
+);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -26,6 +29,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-k", OpenPalette, None),
         KeyBinding::new("cmd-i", ToggleInspector, None),
         KeyBinding::new("cmd-l", NextLanguage, None),
+        KeyBinding::new("cmd-shift-l", ToggleAppearance, None),
     ]);
 }
 
@@ -49,32 +53,35 @@ pub enum Page {
     Overlays,
     Data,
     Developer,
+    Patterns,
+    Launcher,
     Dashboard,
-    Settings,
+    Runs,
     Workspace,
     Secrets,
+    Settings,
 }
 
 impl Page {
+    /// Navigation groups. Applications come first: they show what the
+    /// foundations and components are for.
     pub const SECTIONS: [(&'static str, &'static [Page]); 4] = [
+        ("Gallery", &[Page::Overview]),
         (
-            "Foundations",
+            "Applications",
             &[
-                Page::Overview,
-                Page::Colors,
-                Page::Typography,
-                Page::Shape,
-                Page::Motion,
-                Page::Materials,
-                Page::NativeOverlays,
-                Page::Refraction,
-                Page::Playground,
-                Page::Diagnostics,
+                Page::Launcher,
+                Page::Dashboard,
+                Page::Runs,
+                Page::Workspace,
+                Page::Secrets,
+                Page::Settings,
             ],
         ),
         (
             "Components",
             &[
+                Page::Patterns,
                 Page::Buttons,
                 Page::Selection,
                 Page::Inputs,
@@ -86,15 +93,19 @@ impl Page {
             ],
         ),
         (
-            "Examples",
+            "Foundations",
             &[
-                Page::Dashboard,
-                Page::Settings,
-                Page::Workspace,
-                Page::Secrets,
+                Page::Colors,
+                Page::Typography,
+                Page::Shape,
+                Page::Motion,
+                Page::Materials,
+                Page::NativeOverlays,
+                Page::Refraction,
+                Page::Playground,
+                Page::Diagnostics,
             ],
         ),
-        ("", &[]),
     ];
 
     pub fn all() -> impl Iterator<Item = Page> {
@@ -121,6 +132,9 @@ impl Page {
             Page::Overlays => "Overlays",
             Page::Data => "Data",
             Page::Developer => "Developer Tools",
+            Page::Patterns => "Layout & Lists",
+            Page::Launcher => "Launcher",
+            Page::Runs => "Runs",
             Page::Dashboard => "Dashboard",
             Page::Settings => "Settings",
             Page::Workspace => "Workspace",
@@ -159,16 +173,14 @@ impl Page {
             Page::Overlays => IconName::AppWindow,
             Page::Data => IconName::Table,
             Page::Developer => IconName::SquareTerminal,
+            Page::Patterns => IconName::LayoutList,
+            Page::Launcher => IconName::Command,
+            Page::Runs => IconName::Activity,
             Page::Dashboard => IconName::ChartColumn,
             Page::Settings => IconName::Settings,
             Page::Workspace => IconName::Code,
             Page::Secrets => IconName::KeyRound,
         }
-    }
-
-    /// Pages that manage their own scrolling and fill the window.
-    pub const fn fills(self) -> bool {
-        matches!(self, Page::Workspace | Page::Secrets | Page::Refraction)
     }
 }
 
@@ -187,10 +199,6 @@ pub static DEMO_OVERLAY: std::sync::OnceLock<String> = std::sync::OnceLock::new(
 
 pub struct Gallery {
     pub page: Page,
-    /// Scroll position of the page area; native-material demos forward
-    /// wheel input to it (see `Surface::scroll_passthrough`).
-    pub page_scroll: ScrollHandle,
-    scrolled_page: Page,
     pub show_inspector: bool,
     focus: FocusHandle,
     pub bench: Option<Bench>,
@@ -226,6 +234,9 @@ pub struct Gallery {
     pub secret: usize,
     pub reveal: bool,
     pub settings_tab: usize,
+    pub range: usize,
+    pub launcher: LauncherState,
+    pub runs: RunsState,
     pub workspace_tab: usize,
     pub overlay: Option<NativeOverlay>,
     pub last_menu_choice: Option<SharedString>,
@@ -286,7 +297,12 @@ impl Gallery {
         let diff = diff_state(data::SAMPLE_PATCH, cx).ok();
         let table =
             cx.new(|cx| TableState::new(DeployTable::new(data::deploys(2_000)), window, cx));
-        let tree = cx.new(|cx| TreeState::new(cx).items(data::file_tree()));
+        let tree = cx.new(|cx| {
+            let mut tree = TreeState::new(cx).items(data::file_tree());
+            let open = tree.index_of(&"src/ui/sidebar.rs".into());
+            tree.set_selected_index(open, cx);
+            tree
+        });
         let subs = vec![cx.subscribe(&text_size, |_, _, ev: &SliderEvent, cx| {
             if let SliderEvent::Change(SliderValue::Single(v))
             | SliderEvent::Release(SliderValue::Single(v)) = ev
@@ -299,9 +315,7 @@ impl Gallery {
         })];
         Self {
             page,
-            page_scroll: ScrollHandle::new(),
-            scrolled_page: page,
-            show_inspector: true,
+            show_inspector: false,
             focus: cx.focus_handle(),
             bench: bench.then(|| Bench {
                 started: crate::started(),
@@ -341,6 +355,9 @@ impl Gallery {
             secret: 0,
             reveal: false,
             settings_tab: 0,
+            range: 1,
+            launcher: LauncherState::new(window, cx),
+            runs: RunsState::default(),
             workspace_tab: 0,
             overlay: None,
             last_menu_choice: None,
@@ -395,8 +412,8 @@ impl Gallery {
     fn open_palette(&mut self, _: &OpenPalette, window: &mut Window, cx: &mut Context<Self>) {
         let pages: Vec<Page> = Page::all().collect();
         let mut groups = vec![];
-        for (title, section) in Page::SECTIONS.iter().filter(|(t, _)| !t.is_empty()) {
-            let mut g = CommandGroup::new().label(*title);
+        for (title, section) in Page::SECTIONS {
+            let mut g = CommandGroup::new().label(title);
             for p in section.iter() {
                 g = g.item(
                     CommandItem::new()
@@ -417,11 +434,7 @@ impl Gallery {
         }
         groups.push(theme);
         let this = cx.entity().downgrade();
-        let section_sizes: Vec<usize> = Page::SECTIONS
-            .iter()
-            .filter(|(t, _)| !t.is_empty())
-            .map(|(_, s)| s.len())
-            .collect();
+        let section_sizes: Vec<usize> = Page::SECTIONS.iter().map(|(_, s)| s.len()).collect();
         open_command_palette(window, cx, groups, move |group, item, _, cx| {
             if group < section_sizes.len() {
                 let offset: usize = section_sizes[..group].iter().sum();
@@ -452,61 +465,31 @@ impl Gallery {
         Prism::update(cx, |s| s.language = next);
     }
 
+    fn toggle_appearance(&mut self, _: &ToggleAppearance, _: &mut Window, cx: &mut Context<Self>) {
+        let next = if cx.prism().is_dark() {
+            ColorMode::Light
+        } else {
+            ColorMode::Dark
+        };
+        Prism::update(cx, |s| s.color_mode = next);
+    }
+
     fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let caps = cx.prism().capabilities().clone();
-        // Report what the sidebar actually is right now, not what the machine
-        // could do: only native glass is called Liquid Glass.
-        let sidebar_realization = {
-            let prism = cx.prism();
-            let material = prism.default_material(SurfaceRole::Sidebar);
-            prism
-                .resolve_material(material, SurfaceRole::Sidebar, Placement::Anchored, None)
-                .realization
-        };
-        let sidebar_badge = match sidebar_realization {
-            Realization::NativeGlass { .. } => "Sidebar: Liquid Glass (native)",
-            Realization::NativeVibrancy { .. } => "Sidebar: native vibrancy",
-            Realization::Translucent { .. } => "Sidebar: emulated translucency",
-            Realization::Solid { .. } => "Sidebar: solid",
-        };
-        let mut sidebar = Sidebar::new("gallery-nav")
-            .width(228.)
-            .header(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(crate::brand::mark(20., cx))
-                    .child(Text::headline("PRISM"))
-                    .child(
-                        Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral),
-                    ),
-            )
-            .footer(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(
-                        Badge::new(sidebar_badge)
-                            .status(if sidebar_realization.is_liquid_glass() {
-                                Status::Success
-                            } else if sidebar_realization.is_native() {
-                                Status::Info
-                            } else {
-                                Status::Neutral
-                            })
-                            .dot(),
-                    )
-                    .child(Text::caption(format!(
-                        "{} {} · {}",
-                        caps.os.name(),
-                        caps.os_version.map(|v| v.to_string()).unwrap_or_default(),
-                        caps.arch
-                    ))),
-            );
-        for (title, pages) in Page::SECTIONS.iter().filter(|(t, _)| !t.is_empty()) {
-            let mut section = SidebarSection::new(*title);
+        let mut sidebar = Sidebar::new("gallery-nav").width(228.).header(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(crate::brand::mark(20., cx))
+                .child(Text::headline("PRISM"))
+                .child(Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral)),
+        );
+        for (title, pages) in Page::SECTIONS {
+            let mut section = if title == "Gallery" {
+                SidebarSection::untitled()
+            } else {
+                SidebarSection::new(title)
+            };
             for p in pages.iter().copied() {
                 section = section.item(
                     SidebarItem::new(
@@ -524,7 +507,7 @@ impl Gallery {
     }
 
     fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let language = cx.prism().language();
+        let (language, dark) = (cx.prism().language(), cx.prism().is_dark());
         let lang_ix = VisualLanguage::ALL
             .iter()
             .position(|l| *l == language)
@@ -541,26 +524,34 @@ impl Gallery {
                     }),
             )
             .trailing(
-                ToolbarGroup::new("toolbar-actions")
-                    .child(
-                        IconButton::new("open-palette", IconName::Search, "Command palette (⌘K)")
-                            .size(ControlSize::Small)
-                            .on_click(Self::click(cx, |g, window, cx| {
-                                g.open_palette(&OpenPalette, window, cx)
-                            })),
-                    )
-                    .child(
-                        IconButton::new(
-                            "toggle-inspector",
-                            IconName::PanelRight,
-                            "Theme inspector (⌘I)",
-                        )
-                        .size(ControlSize::Small)
-                        .selected(self.show_inspector)
-                        .on_click(Self::click(cx, |g, _, _| {
-                            g.show_inspector = !g.show_inspector
-                        })),
-                    ),
+                IconButton::new(
+                    "toggle-appearance",
+                    if dark { IconName::Sun } else { IconName::Moon },
+                    if dark {
+                        "Use light appearance"
+                    } else {
+                        "Use dark appearance"
+                    },
+                )
+                .shortcut("⇧⌘L")
+                .on_click(|_, window, cx| {
+                    window.dispatch_action(ToggleAppearance.boxed_clone(), cx)
+                }),
+            )
+            .trailing(
+                IconButton::new("open-palette", IconName::Search, "Search")
+                    .shortcut("⌘K")
+                    .on_click(Self::click(cx, |g, window, cx| {
+                        g.open_palette(&OpenPalette, window, cx)
+                    })),
+            )
+            .trailing(
+                IconButton::new("toggle-inspector", IconName::PanelRight, "Theme inspector")
+                    .shortcut("⌘I")
+                    .selected(self.show_inspector)
+                    .on_click(Self::click(cx, |g, _, _| {
+                        g.show_inspector = !g.show_inspector
+                    })),
             )
             .into_any_element()
     }
@@ -806,29 +797,7 @@ impl Focusable for Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tick_bench(window, cx);
-        let page = self.page;
-        if self.scrolled_page != page {
-            // One handle serves every page; start each page at the top.
-            self.page_scroll.set_offset(Default::default());
-            self.scrolled_page = page;
-        }
-        let content = pages::render(self, window, cx);
-        let body = if page.fills() {
-            div().size_full().child(content).into_any_element()
-        } else {
-            // Native surfaces inside pick this handle up and keep the page
-            // scrolling (limitation 12); pages pass no handles themselves.
-            prism_ui::scroll_scope(
-                &self.page_scroll,
-                div()
-                    .id(SharedString::from(format!("page-{}", page.slug())))
-                    .size_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.page_scroll)
-                    .child(content),
-            )
-            .into_any_element()
-        };
+        let body = pages::render(self, window, cx);
         let sidebar = self.sidebar(cx);
         let toolbar = self.toolbar(cx);
         let inspector = self.show_inspector.then(|| self.inspector(cx));
@@ -839,6 +808,7 @@ impl Render for Gallery {
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::toggle_inspector))
             .on_action(cx.listener(Self::next_language))
+            .on_action(cx.listener(Self::toggle_appearance))
             .child(
                 AppShell::new()
                     .sidebar(sidebar)

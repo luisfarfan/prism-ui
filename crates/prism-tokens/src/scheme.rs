@@ -2,7 +2,7 @@
 
 use crate::color::{Oklch, Rgba};
 use crate::language::{Appearance, ContrastLevel, ThemeConfig, VisualLanguage};
-use crate::palette::{TonalPalette, ensure_contrast, on_color};
+use crate::palette::{TonalPalette, ensure_contrast, solid_pair};
 
 /// A status color with its background and foreground companions.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +48,9 @@ pub struct SemanticColors {
     pub accent_subtle: Rgba,
     /// Accent used as text/icon on the background (links).
     pub accent_text: Rgba,
+    /// Text and icons on `accent_subtle` (tonal buttons, Material's
+    /// selected rows): `accent_text`, except where the language names its own.
+    pub on_accent_subtle: Rgba,
     /// Text and icons on `accent`.
     pub on_accent: Rgba,
     /// Thumbs of switches and sliders (white in every language and mode).
@@ -59,7 +62,13 @@ pub struct SemanticColors {
     /// Translucent overlay applied on hover by state-layer components.
     pub hover_layer: Rgba,
     pub pressed_layer: Rgba,
+    /// Text selection.
     pub selection: Rgba,
+    /// Fill of the selected row, navigation item or tab. Neutral on purpose:
+    /// the accent is kept for actions, focus and "on" (ADR 0018).
+    pub selected: Rgba,
+    /// Light caught by the top edge of raised controls and surfaces.
+    pub highlight: Rgba,
     pub focus_ring: Rgba,
     pub success: StatusColors,
     pub warning: StatusColors,
@@ -95,7 +104,7 @@ fn neutrals(language: VisualLanguage, brand: Rgba) -> Neutrals {
         // Slate.
         VisualLanguage::Professional => Neutrals {
             hue: 258.0,
-            chroma: 0.012,
+            chroma: 0.007,
         },
         VisualLanguage::Minimal => Neutrals {
             hue: 0.0,
@@ -104,17 +113,31 @@ fn neutrals(language: VisualLanguage, brand: Rgba) -> Neutrals {
     }
 }
 
-fn status(hue: f32, chroma: f32, appearance: Appearance, bg: Rgba, high: bool) -> StatusColors {
-    let p = TonalPalette::new(hue, chroma);
+/// `color`, adjusted until it reads at `ratio` on every one of `grounds`.
+/// Text tokens are used on cards, wells and tinted fills, not only on the
+/// window background.
+fn legible(color: Rgba, grounds: &[Rgba], ratio: f32) -> Rgba {
+    grounds.iter().fold(color, |color, ground| {
+        ensure_contrast(color, *ground, ratio)
+    })
+}
+
+/// A status scale from its vivid `seed`: the seed itself where color carries
+/// the meaning (dots, meters, solid badges), a quiet tint of it for
+/// containers, and a readable version of it for text.
+fn status(seed: Rgba, appearance: Appearance, bg: Rgba, high: bool) -> StatusColors {
     let dark = appearance.is_dark();
     let ratio = if high { 7.0 } else { 4.5 };
-    let base = p.tone(if dark { 70.0 } else { 58.0 });
-    // Solid badges put `on_base` text on `base`: that pair is body text.
-    let on_base = on_color(base);
-    let base = ensure_contrast(base, on_base, ratio);
-    let subtle = p.tone(if dark { 26.0 } else { 95.0 });
-    let text = ensure_contrast(p.tone(if dark { 82.0 } else { 40.0 }), subtle, ratio);
-    let text = ensure_contrast(text, bg, ratio);
+    let (base, on_base) = solid_pair(seed, ratio);
+    let subtle = seed.with_alpha(if dark { 0.17 } else { 0.13 }).over(bg);
+    let lch = seed.to_oklch();
+    let ink = Oklch {
+        l: if dark { 0.82 } else { 0.47 },
+        c: lch.c * if dark { 0.72 } else { 0.85 },
+        ..lch
+    }
+    .to_rgba();
+    let text = ensure_contrast(ensure_contrast(ink, subtle, ratio), bg, ratio);
     StatusColors {
         base,
         subtle,
@@ -136,14 +159,14 @@ impl SemanticColors {
 
         // Background / surface tones per language (light, dark).
         let (bg_t, surf_t, raised_t, sunken_t, side_t) = match (language, dark) {
-            (VisualLanguage::LiquidGlass, false) => (96.5, 99.5, 100.0, 94.0, 94.5),
-            (VisualLanguage::LiquidGlass, true) => (14.0, 18.5, 23.0, 11.0, 16.0),
+            (VisualLanguage::LiquidGlass, false) => (97.2, 100.0, 100.0, 95.0, 95.2),
+            (VisualLanguage::LiquidGlass, true) => (20.5, 24.0, 27.5, 17.5, 18.5),
             (VisualLanguage::MaterialExpressive, false) => (98.0, 95.5, 93.0, 91.0, 94.0),
             (VisualLanguage::MaterialExpressive, true) => (12.0, 17.0, 21.0, 9.0, 15.0),
             (VisualLanguage::Professional, false) => (98.0, 100.0, 100.0, 96.0, 96.5),
-            (VisualLanguage::Professional, true) => (13.0, 16.0, 19.0, 10.5, 14.5),
+            (VisualLanguage::Professional, true) => (19.0, 22.0, 25.5, 16.5, 17.5),
             (VisualLanguage::Minimal, false) => (100.0, 100.0, 100.0, 97.0, 98.5),
-            (VisualLanguage::Minimal, true) => (9.0, 11.0, 14.0, 7.0, 10.0),
+            (VisualLanguage::Minimal, true) => (16.5, 19.5, 23.0, 14.0, 15.0),
         };
         let background = np.tone(bg_t);
         let surface = np.tone(surf_t);
@@ -157,20 +180,23 @@ impl SemanticColors {
         let secondary_t = if high {
             if dark { 82.0 } else { 30.0 }
         } else if dark {
-            72.0
+            76.0
         } else {
-            42.0
+            38.0
         };
-        let text_secondary = ensure_contrast(
-            np.tone(secondary_t),
+        let fill = if dark { Rgba::WHITE } else { Rgba::BLACK }.with_alpha(0.1);
+        let grounds = [
             background,
-            if high { 7.0 } else { 4.5 },
-        );
-        let text_tertiary = ensure_contrast(
-            np.tone(if dark { 58.0 } else { 56.0 }),
-            background,
-            if high { 4.5 } else { 3.0 },
-        );
+            surface,
+            surface_raised,
+            surface_sunken,
+            fill.over(surface),
+            // A selected row in a list, a menu or the palette.
+            fill.over(overlay),
+        ];
+        let text_secondary = legible(np.tone(secondary_t), &grounds, if high { 7.0 } else { 4.5 });
+        // Captions and timestamps: quieter, and only promised on bare surfaces.
+        let text_tertiary = legible(np.tone(if dark { 58.0 } else { 56.0 }), &grounds[..4], 4.5);
         let text_disabled = np.tone(if dark { 40.0 } else { 74.0 });
 
         let border_alpha = match (language, high) {
@@ -181,11 +207,10 @@ impl SemanticColors {
             (VisualLanguage::LiquidGlass, _) => 0.11,
         };
         let line = if dark { Rgba::WHITE } else { Rgba::BLACK };
-        let border = line.with_alpha(border_alpha).over(background);
-        let border_strong = line
-            .with_alpha((border_alpha * 2.0).min(0.6))
-            .over(background);
-        let separator = line.with_alpha(border_alpha * 0.8).over(background);
+        // Translucent, so a hairline reads the same on every surface step.
+        let border = line.with_alpha(border_alpha);
+        let border_strong = line.with_alpha((border_alpha * 1.8).min(0.6));
+        let separator = line.with_alpha(border_alpha * 0.7);
 
         // Accent: keep the brand hue; tune lightness for legibility of
         // `on_accent` (white for saturated brands, ink for very light ones).
@@ -195,8 +220,7 @@ impl SemanticColors {
         if language == VisualLanguage::MaterialExpressive {
             accent = ap.tone(if dark { 78.0 } else { 42.0 });
         }
-        let on_accent = on_color(accent);
-        let accent = ensure_contrast(accent, on_accent, if high { 7.0 } else { 4.5 });
+        let (accent, on_accent) = solid_pair(accent, if high { 7.0 } else { 4.5 });
         let shift = |c: Rgba, dl: f32| {
             let l = c.to_oklch();
             Oklch {
@@ -211,9 +235,9 @@ impl SemanticColors {
         let accent_subtle = accent
             .with_alpha(if dark { 0.24 } else { 0.14 })
             .over(background);
-        let accent_text = ensure_contrast(
+        let accent_text = legible(
             if seed_lch.c < 0.03 { text } else { accent },
-            background,
+            &[background, surface, accent_subtle],
             if high { 7.0 } else { 4.5 },
         );
 
@@ -224,27 +248,40 @@ impl SemanticColors {
                 ap.neutral(0.03).tone(if dark { 34.0 } else { 82.0 }),
             ),
             _ => (
-                line.with_alpha(if dark { 0.10 } else { 0.055 })
+                line.with_alpha(if dark { 0.10 } else { 0.085 })
                     .over(surface),
-                line.with_alpha(if dark { 0.15 } else { 0.085 })
+                line.with_alpha(if dark { 0.15 } else { 0.12 })
                     .over(surface),
-                line.with_alpha(if dark { 0.21 } else { 0.12 })
+                line.with_alpha(if dark { 0.21 } else { 0.16 })
                     .over(surface),
             ),
         };
 
-        let hover_layer = line.with_alpha(if dark { 0.07 } else { 0.045 });
-        let pressed_layer = line.with_alpha(if dark { 0.12 } else { 0.09 });
+        let hover_layer = line.with_alpha(if dark { 0.055 } else { 0.04 });
+        let pressed_layer = line.with_alpha(if dark { 0.11 } else { 0.085 });
+        let selected = line.with_alpha(if high {
+            0.2
+        } else if dark {
+            0.1
+        } else {
+            0.075
+        });
+        let highlight = Rgba::WHITE.with_alpha(if dark { 0.09 } else { 0.65 });
         let selection = accent.with_alpha(if dark { 0.38 } else { 0.24 });
         let focus_ring = accent.with_alpha(if high { 1.0 } else { 0.55 });
 
         let glass_tint = if dark {
-            Rgba::BLACK.with_alpha(0.12)
+            Rgba::BLACK.with_alpha(0.26)
         } else {
-            Rgba::WHITE.with_alpha(0.10)
+            Rgba::WHITE.with_alpha(0.22)
         };
         let glass_edge = Rgba::WHITE.with_alpha(if dark { 0.16 } else { 0.55 });
-        let translucent_fill = surface.with_alpha(if dark { 0.82 } else { 0.78 });
+        let translucent_fill = surface.with_alpha(if dark { 0.96 } else { 0.94 });
+
+        let pick = |light: u32, dark_seed: u32| {
+            let seed = Rgba::hex(if dark { dark_seed } else { light });
+            status(seed, appearance, background, high)
+        };
 
         let mut scheme = Self {
             background,
@@ -266,6 +303,7 @@ impl SemanticColors {
             accent_pressed,
             accent_subtle,
             accent_text,
+            on_accent_subtle: accent_text,
             on_accent,
             knob: Rgba::WHITE,
             control,
@@ -274,11 +312,13 @@ impl SemanticColors {
             hover_layer,
             pressed_layer,
             selection,
+            selected,
+            highlight,
             focus_ring,
-            success: status(150.0, 0.16, appearance, background, high),
-            warning: status(75.0, 0.16, appearance, background, high),
-            danger: status(25.0, 0.19, appearance, background, high),
-            info: status(245.0, 0.14, appearance, background, high),
+            success: pick(0x28B14C, 0x30D158),
+            warning: pick(0xF08C00, 0xFF9F0A),
+            danger: pick(0xE5342B, 0xFF5247),
+            info: pick(0x0A86C8, 0x40B8F5),
             glass_tint,
             glass_edge,
             translucent_fill,
@@ -321,12 +361,26 @@ impl SemanticColors {
         self.text = c(R::ON_SURFACE);
         self.text_secondary = c(R::ON_SURFACE_VARIANT);
         self.border = c(R::OUTLINE_VARIANT);
-        self.separator = c(R::OUTLINE_VARIANT);
+        // A hairline across a whole pane needs less than a control's outline.
+        self.separator = if high {
+            c(R::OUTLINE_VARIANT)
+        } else {
+            c(R::OUTLINE_VARIANT).with_alpha(0.45)
+        };
         self.border_strong = c(R::OUTLINE);
         self.accent = c(R::PRIMARY);
         self.on_accent = c(R::ON_PRIMARY);
         self.accent_text = c(R::PRIMARY);
-        self.accent_subtle = c(R::SECONDARY_CONTAINER);
+        // Material's high-contrast containers flip to dark fills with white
+        // text, which the shared `accent_text` role cannot serve.
+        (self.accent_subtle, self.on_accent_subtle) = if high {
+            (
+                self.accent.with_alpha(0.14).over(self.background),
+                self.accent_text,
+            )
+        } else {
+            (c(R::SECONDARY_CONTAINER), c(R::ON_SECONDARY_CONTAINER))
+        };
         self.control = c(R::SURFACE_CONTAINER_HIGHEST);
         self.control_hover = self.hover_layer.over(self.control);
         self.control_pressed = self.pressed_layer.over(self.control);
@@ -343,11 +397,17 @@ impl SemanticColors {
         };
         self.accent_hover = shift(self.accent, toward * 0.6);
         self.accent_pressed = shift(self.accent, toward * 1.2);
-        self.translucent_fill = self.surface.with_alpha(if dark { 0.82 } else { 0.78 });
+        self.translucent_fill = self.surface.with_alpha(if dark { 0.96 } else { 0.94 });
         // PRISM's own contrast floors still apply on top of Material's.
         let body = if high { 7.0 } else { 4.5 };
-        self.text_secondary = ensure_contrast(self.text_secondary, self.background, body);
-        self.accent_text = ensure_contrast(self.accent_text, self.background, body);
+        let planes = [self.background, self.surface, self.control];
+        self.text_secondary = legible(self.text_secondary, &planes, body);
+        self.accent_text = legible(
+            self.accent_text,
+            &[self.background, self.surface, self.accent_subtle],
+            body,
+        );
+        self.on_accent_subtle = legible(self.on_accent_subtle, &[self.accent_subtle], body);
     }
 
     /// Named roles for documentation, token viewers and tests.
@@ -371,11 +431,13 @@ impl SemanticColors {
             ("accent_pressed", self.accent_pressed),
             ("accent_subtle", self.accent_subtle),
             ("accent_text", self.accent_text),
+            ("on_accent_subtle", self.on_accent_subtle),
             ("on_accent", self.on_accent),
             ("knob", self.knob),
             ("control", self.control),
             ("control_hover", self.control_hover),
             ("selection", self.selection),
+            ("selected", self.selected),
             ("focus_ring", self.focus_ring),
             ("success", self.success.base),
             ("warning", self.warning.base),
@@ -417,6 +479,35 @@ mod tests {
         out
     }
 
+    /// Planes are told apart by light: each step up from the recessed well to
+    /// a floating overlay is visibly lighter in dark mode, and the canvas is
+    /// never so dark that shadows and steps disappear.
+    #[test]
+    fn dark_surfaces_step_up() {
+        for language in VisualLanguage::ALL {
+            let c = SemanticColors::generate(&ThemeConfig::new(language, Appearance::Dark));
+            let l = |x: Rgba| x.to_oklch().l;
+            assert!(
+                l(c.background) >= 0.14,
+                "{language:?} canvas {}",
+                l(c.background)
+            );
+            if language == VisualLanguage::MaterialExpressive {
+                continue; // Material 3 defines its own container steps.
+            }
+            let steps = [
+                c.surface_sunken,
+                c.background,
+                c.surface,
+                c.surface_raised,
+                c.overlay,
+            ];
+            for pair in steps.windows(2) {
+                assert!(l(pair[1]) - l(pair[0]) >= 0.02, "{language:?} {steps:?}");
+            }
+        }
+    }
+
     /// Accessibility gate: every generated scheme meets WCAG AA for text,
     /// and AAA-ish for primary text, in every language/appearance/brand.
     #[test]
@@ -432,10 +523,18 @@ mod tests {
                 "secondary {label}"
             );
             assert!(c.on_accent.contrast(c.accent) >= 4.5, "on_accent {label}");
-            assert!(
-                c.accent_text.contrast(c.background) >= 4.5,
-                "accent_text {label}"
-            );
+            let control = c.control.over(c.surface);
+            for ground in [c.background, c.surface, c.surface_raised, control] {
+                assert!(
+                    c.text_secondary.contrast(ground) >= 4.5,
+                    "secondary {} on {} {label}",
+                    c.text_secondary.to_srgb_u32(),
+                    ground.to_srgb_u32()
+                );
+            }
+            for ground in [c.background, c.surface, c.accent_subtle] {
+                assert!(c.accent_text.contrast(ground) >= 4.5, "accent_text {label}");
+            }
             for s in [c.success, c.warning, c.danger, c.info] {
                 assert!(s.text.contrast(s.subtle) >= 4.5, "status {label}");
                 assert!(s.on_base.contrast(s.base) >= 4.5, "status base {label}");

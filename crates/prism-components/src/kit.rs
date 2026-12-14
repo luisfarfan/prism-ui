@@ -28,4 +28,6 @@ pub use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderVa
 pub use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
 pub use gpui_kit::component::tooltip::Tooltip;
 pub use gpui_kit::component::tree::{Tree, TreeEntry, TreeItem, TreeState, tree};
-pub use gpui_kit::component::{IndexPath, VirtualListScrollHandle, h_virtual_list, v_virtual_list};
+pub use gpui_kit::component::{
+    IndexPath, Sizable, VirtualListScrollHandle, h_virtual_list, v_virtual_list,
+};

@@ -477,6 +477,9 @@ impl Prism {
     /// GPUI Kit widget used by PRISM renders in the active language.
     fn sync_kit_theme(cx: &mut App) {
         let prism = cx.prism().clone();
+        // Kit's own transitions (dialogs, menus, spinners) and GPUI's
+        // animations read this one flag.
+        cx.set_reduce_motion(prism.motion.reduce_motion);
         let c = *prism.colors();
         let mode = if prism.is_dark() {
             ThemeMode::Dark
@@ -508,7 +511,7 @@ impl Prism {
             k.secondary_foreground = h(c.text);
             k.muted = h(c.surface_sunken);
             k.muted_foreground = h(c.text_secondary);
-            k.accent = h(c.control_hover);
+            k.accent = h(c.selected);
             k.accent_foreground = h(c.text);
             k.popover = h(c.overlay);
             k.popover_foreground = h(c.text);
@@ -517,17 +520,17 @@ impl Prism {
             k.link_hover = h(c.accent_hover);
             k.link_active = h(c.accent_pressed);
             k.list = h(c.surface);
-            k.list_even = h(c.surface_sunken.mix(c.surface, 0.5));
-            k.list_hover = h(c.control_hover);
-            k.list_active = h(c.accent_subtle);
-            k.list_active_border = h(c.accent);
+            k.list_even = h(c.surface);
+            k.list_hover = h(c.hover_layer);
+            k.list_active = h(c.selected);
+            k.list_active_border = h(c.border_strong);
             k.list_head = h(c.surface_sunken);
-            k.table = h(c.surface);
-            k.table_even = h(c.surface_sunken.mix(c.surface, 0.5));
-            k.table_hover = h(c.control_hover);
-            k.table_active = h(c.accent_subtle);
-            k.table_active_border = h(c.accent);
-            k.table_head = h(c.surface_sunken);
+            k.table = h(c.background);
+            k.table_even = h(c.background);
+            k.table_hover = h(c.hover_layer);
+            k.table_active = h(c.selected);
+            k.table_active_border = h(c.border_strong);
+            k.table_head = h(c.background);
             k.table_head_foreground = h(c.text_secondary);
             k.table_row_border = h(c.separator);
             k.sidebar = h(c.sidebar);
@@ -565,6 +568,14 @@ impl Prism {
             k.window_border = h(c.border);
             k.group_box = h(c.surface_sunken);
             k.group_box_foreground = h(c.text);
+            // One surface for the whole editor; line numbers are quiet text.
+            let code = Some(h(c.code_background));
+            if t.highlight_theme.style.editor_gutter_background != code {
+                let mut theme = (*t.highlight_theme).clone();
+                theme.style.editor_background = code;
+                theme.style.editor_gutter_background = code;
+                t.highlight_theme = std::sync::Arc::new(theme);
+            }
             t.radius = px(g.control_radius);
             t.radius_lg = px(g.card_radius);
             t.font_family = ty.families.ui.clone().into();

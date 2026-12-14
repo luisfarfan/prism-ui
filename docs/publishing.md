@@ -1,9 +1,7 @@
-# Publishing to crates.io
-
-Status: **0.3.1 published** on 2026-12-09 (patch: `confirm` dialog
-buttons), all six crates, from the `v0.3.1` tag. 0.3.0 was published the
-same day from `v0.3.0`; both verified with `scripts/smoke-published.sh` on
-both backends.
+Status: **0.4.0 published** on 2026-12-14 (visual excellence; adds
+`prism-visual`, the seventh crate), from the `v0.4.0` tag. 0.3.1 and 0.3.0
+were published on 2026-12-09 from their tags; each was verified with
+`scripts/smoke-published.sh` on both backends.
 Publishing needs a crates.io API token (see **Credentials**). crates.io
 rate-limits *new* crates (a burst of 5): the first publication stopped at
 `prism-ui` with HTTP 429 and was retried at the time the error gave. New
@@ -19,6 +17,7 @@ dependencies that already exist in its index:
 4. `prism-materials`
 5. `prism-components`
 6. `prism-ui`
+7. `prism-visual` (new in 0.4.0; headless capture and audit)
 
 `prism-gallery` and `prism-lab` are `publish = false`.
 

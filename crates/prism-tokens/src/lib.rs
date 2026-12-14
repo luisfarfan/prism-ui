@@ -23,7 +23,7 @@ pub mod scheme;
 
 pub use color::{Oklab, Oklch, Rgba};
 pub use language::{Appearance, ColorMode, ContrastLevel, Density, ThemeConfig, VisualLanguage};
-pub use palette::{TonalPalette, ensure_contrast, on_color};
+pub use palette::{TonalPalette, ensure_contrast, on_color, solid_pair};
 pub use scale::{
     ControlShape, Elevation, FontFamilies, Geometry, Shadow, Spacing, TextStyle, TypeScale, Weight,
 };
