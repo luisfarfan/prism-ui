@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes the six PRISM crates to crates.io in dependency order.
+# Publishes the seven PRISM crates to crates.io in dependency order.
 #
 #   scripts/publish-crates.sh            dry run: verifies every crate, uploads nothing
 #   scripts/publish-crates.sh --execute  publishes (irreversible: versions can be yanked, never replaced)
@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-CRATES=(prism-tokens prism-motion prism-platform prism-materials prism-components prism-ui)
+CRATES=(prism-tokens prism-motion prism-platform prism-materials prism-components prism-ui prism-visual)
 VERSION=$(cargo metadata --no-deps --format-version 1 |
   python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="prism-ui"))')
 

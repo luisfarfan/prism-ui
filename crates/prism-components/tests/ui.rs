@@ -5,12 +5,13 @@ use std::rc::Rc;
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    App, AppContext, Context, Entity, Pixels, Render, Role, Size, TestAppContext, Window,
-    WindowHandle, base::Root, div, prelude::*, px, size,
+    App, AppContext, Context, ElementId, Entity, Pixels, Render, Role, Size, TestAppContext,
+    Window, WindowHandle, base::Root, div, prelude::*, px, size,
 };
 use prism_components::{
-    ActivePrism, Button, Checkbox, Chip, Prism, PrismSettings, Radio, SegmentedControl, Switch,
-    Tabs, confirm, navigation::page_slots,
+    ActivePrism, Button, Checkbox, Chip, IconName, List, ListRow, Picker, Prism, PrismSettings,
+    Radio, SegmentedControl, Switch, Tabs, confirm,
+    navigation::{Sidebar, SidebarItem, SidebarSection, page_slots},
 };
 use prism_tokens::{ColorMode, VisualLanguage};
 
@@ -38,6 +39,11 @@ fn init(cx: &mut TestAppContext, language: VisualLanguage) {
             cx,
         );
     });
+}
+
+/// A segment of the "view" control.
+fn segment(index: usize) -> ElementId {
+    (ElementId::from("view"), index.to_string()).into()
 }
 
 #[derive(Default)]
@@ -213,7 +219,7 @@ fn controls_change_state_through_clicks_in_every_language(cx: &mut TestAppContex
                 "{language:?}"
             );
 
-            window.click(("prism-segment", 1usize), cx);
+            window.click(segment(1), cx);
             window.click("save", cx);
             window.click("nope", cx);
         })
@@ -259,19 +265,10 @@ fn controls_expose_roles_and_accessible_names(cx: &mut TestAppContext) {
         );
         assert_eq!(window.find("agree").role(), Some(Role::CheckBox));
         assert_eq!(window.find("save").role(), Some(Role::Button));
-        assert_eq!(
-            window.find(("prism-segment", 0usize)).role(),
-            Some(Role::RadioButton)
-        );
-        assert_eq!(
-            window.find(("prism-segment", 0usize)).selected(),
-            Some(true)
-        );
-        assert_eq!(
-            window.find(("prism-segment", 1usize)).selected(),
-            Some(false)
-        );
-        assert_eq!(window.find(("prism-segment", 0usize)).checked(), Some(true));
+        assert_eq!(window.find(segment(0)).role(), Some(Role::RadioButton));
+        assert_eq!(window.find(segment(0)).selected(), Some(true));
+        assert_eq!(window.find(segment(1)).selected(), Some(false));
+        assert_eq!(window.find(segment(0)).checked(), Some(true));
         assert_eq!(window.find("nope").disabled(), Some(true));
     })
     .unwrap();
@@ -486,4 +483,138 @@ fn enter_confirms_the_dialog(cx: &mut TestAppContext) {
     settle(cx, handle);
     assert_eq!(confirmed.get(), 1);
     assert!(!dialog_open(cx, handle), "Enter closes the dialog");
+}
+
+/// Patterns: a list, a picker and a sidebar sharing one selection log.
+#[derive(Default)]
+struct Patterns {
+    row: Option<usize>,
+    opened: Option<usize>,
+    machine: usize,
+    collapsed: bool,
+}
+
+impl Render for Patterns {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (select, open, pick) = (
+            cx.entity().downgrade(),
+            cx.entity().downgrade(),
+            cx.entity().downgrade(),
+        );
+        div()
+            .size_full()
+            .flex()
+            .child(Sidebar::new("side").collapsed(self.collapsed).section(
+                SidebarSection::new("Engineering").item(SidebarItem::new(
+                    "repos",
+                    "Repositories",
+                    IconName::Folder,
+                )),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w(px(320.))
+                    .child(
+                        Picker::new("machine", "Machine")
+                            .options(["This Mac", "Build server"])
+                            .selected(self.machine)
+                            .on_select(move |i, _, cx| {
+                                pick.update(cx, |this, cx| {
+                                    this.machine = i;
+                                    cx.notify();
+                                })
+                                .ok();
+                            }),
+                    )
+                    .child(
+                        List::new("runs", "Runs")
+                            .rows(["one", "two", "three"].map(ListRow::new))
+                            .selected(self.row)
+                            .on_select(move |i, _, cx| {
+                                select
+                                    .update(cx, |this, cx| {
+                                        this.row = Some(i);
+                                        cx.notify();
+                                    })
+                                    .ok();
+                            })
+                            .on_open(move |i, _, cx| {
+                                open.update(cx, |this, _| this.opened = Some(i)).ok();
+                            }),
+                    ),
+            )
+    }
+}
+
+#[gpui_kit::test]
+fn list_moves_and_opens_with_the_keyboard(cx: &mut TestAppContext) {
+    init(cx, VisualLanguage::LiquidGlass);
+    let (handle, view) = open(cx, size(px(700.), px(400.)), |_, cx| {
+        cx.new(|_| Patterns::default())
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(("prism-list-row", 1usize), cx);
+    })
+    .unwrap();
+    assert_eq!(view.read_with(cx, |v, _| v.row), Some(1));
+    for (key, expected) in [("down", 2), ("down", 2), ("home", 0), ("end", 2), ("up", 1)] {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.press(key, cx);
+        })
+        .unwrap();
+        assert_eq!(view.read_with(cx, |v, _| v.row), Some(expected), "{key}");
+    }
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.press("enter", cx);
+    })
+    .unwrap();
+    assert_eq!(view.read_with(cx, |v, _| v.opened), Some(1));
+}
+
+#[gpui_kit::test]
+fn picker_opens_a_menu_and_reports_the_choice(cx: &mut TestAppContext) {
+    init(cx, VisualLanguage::Professional);
+    let (handle, view) = open(cx, size(px(700.), px(400.)), |_, cx| {
+        cx.new(|_| Patterns::default())
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click((gpui_kit::ElementId::from("machine"), "trigger"), cx);
+    })
+    .unwrap();
+    settle(cx, handle);
+    for key in ["down", "down", "enter"] {
+        cx.update_window(handle.into(), |_, window, cx| window.press(key, cx))
+            .unwrap();
+        settle(cx, handle);
+    }
+    assert_eq!(view.read_with(cx, |v, _| v.machine), 1);
+}
+
+#[gpui_kit::test]
+fn a_collapsed_sidebar_keeps_accessible_names(cx: &mut TestAppContext) {
+    init(cx, VisualLanguage::Minimal);
+    let (handle, view) = open(cx, size(px(700.), px(400.)), |_, cx| {
+        cx.new(|_| Patterns::default())
+    });
+    let width = |cx: &mut TestAppContext| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let item = window.find("repos");
+            assert_eq!(item.label(), Some("Repositories"));
+            item.bounds().size.width
+        })
+        .unwrap()
+    };
+    let wide = width(cx);
+    view.update(cx, |v, cx| {
+        v.collapsed = true;
+        cx.notify();
+    });
+    assert!(width(cx) < wide / 2.);
 }

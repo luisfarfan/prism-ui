@@ -123,6 +123,7 @@ pub fn selection(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
                     )
                     .child(row().children(ControlSize::ALL.iter().map(|s| {
                         Switch::new(SharedString::from(format!("sw-s-{}", s.name())))
+                            .accessibility_label(format!("{} switch", s.name()))
                             .size(*s)
                             .checked(g.switches[2])
                             .on_change(Gallery::on(cx, |g, v, _, _| g.switches[2] = v))
@@ -255,20 +256,30 @@ pub fn inputs(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> Any
                     .gap(px(20.))
                     .child(
                         div().w(px(300.)).child(
-                            Field::new("Full name", Input::new(&g.name))
-                                .required()
-                                .description("As it appears on your ID."),
+                            Field::new(
+                                "Full name",
+                                control_sized(Input::new(&g.name), ControlSize::Medium, cx),
+                            )
+                            .required()
+                            .description("As it appears on your ID."),
                         ),
                     )
                     .child(
                         div().w(px(300.)).child(
-                            Field::new("Email", Input::new(&g.email))
-                                .error(Some("Enter a valid email address.")),
+                            Field::new(
+                                "Email",
+                                control_sized(Input::new(&g.email), ControlSize::Medium, cx),
+                            )
+                            .error(Some("Enter a valid email address.")),
                         ),
                     )
                     .child(div().w(px(300.)).child(Field::new(
                         "Region",
-                        Select::new(&g.region).placeholder("Choose a region"),
+                        control_sized(
+                            Select::new(&g.region).placeholder("Choose a region"),
+                            ControlSize::Medium,
+                            cx,
+                        ),
                     )))
                     .child(
                         div()
@@ -276,8 +287,8 @@ pub fn inputs(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> Any
                             .child(Field::new("Notes", Textarea::new(&g.notes))),
                     ),
                 r#"let name = cx.new(|cx| InputState::new(window, cx).placeholder("Ada Lovelace"));
-Field::new("Full name", Input::new(&name)).required().description("As it appears on your ID.")
-Field::new("Email", Input::new(&email)).error(Some("Enter a valid email address."))"#,
+Field::new("Full name", control_sized(Input::new(&name), ControlSize::Medium, cx)).required().description("As it appears on your ID.")
+Field::new("Email", control_sized(Input::new(&email), ControlSize::Medium, cx)).error(Some("Enter a valid email address."))"#,
                 cx,
             ),
             story(
@@ -285,9 +296,10 @@ Field::new("Email", Input::new(&email)).error(Some("Enter a valid email address.
                 "Search",
                 "A search field with leading icon.",
                 div().w(px(360.)).child(
-                    Input::new(&g.search).prefix(Icon::new(IconName::Search).tone(Tone::Tertiary)),
+                    control_sized(Input::new(&g.search), ControlSize::Medium, cx)
+                        .prefix(Icon::new(IconName::Search).tone(Tone::Tertiary)),
                 ),
-                r#"Input::new(&search).prefix(Icon::new(IconName::Search).tone(Tone::Tertiary))"#,
+                r#"control_sized(Input::new(&search), ControlSize::Medium, cx).prefix(Icon::new(IconName::Search).tone(Tone::Tertiary))"#,
                 cx,
             ),
         ],
@@ -339,11 +351,17 @@ Stat::new("users", "Active users", "12,480").delta("+4.2%", true).spark(values)"
                 "Status is semantic and color-blind safe (dot + label).",
                 stack(12.)
                     .child(
-                        row().children(
-                            Status::ALL
-                                .iter()
-                                .map(|s| Badge::new(s.name()).status(*s).dot()),
-                        ),
+                        row()
+                            .children(
+                                Status::ALL
+                                    .iter()
+                                    .map(|s| Badge::new(s.name()).status(*s).dot()),
+                            )
+                            .children(
+                                Status::ALL
+                                    .iter()
+                                    .map(|s| Badge::new(s.name()).status(*s).plain()),
+                            ),
                     )
                     .child(
                         row()
@@ -356,9 +374,16 @@ Stat::new("users", "Active users", "12,480").delta("+4.2%", true).spark(values)"
                             )
                             .child(Kbd::new("⌘K"))
                             .child(Kbd::new("⇧⌘P")),
+                    )
+                    .child(
+                        row()
+                            .child(IconTile::new(IconName::Rocket, 265.).size(28.))
+                            .child(IconTile::new(IconName::Calendar, 25.).size(28.))
+                            .child(IconTile::new(IconName::FileText, 150.).size(28.)),
                     ),
                 r#"Badge::new("Live").status(Status::Success).dot()
 Avatar::new("Ada Lovelace").presence(Status::Success)
+IconTile::new(IconName::Rocket, 265.)
 Kbd::new("⌘K")"#,
                 cx,
             ),

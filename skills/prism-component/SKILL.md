@@ -24,7 +24,8 @@ Follow `AGENTS.md`. Steps:
 7. **Gallery**: story with variants, states, code sample in
    `apps/gallery/src/pages/`.
 8. **Tests**: `crates/prism-components/tests/ui.rs` (click/keys, role, label,
-   disabled) and add to the sheet in `tests/rendering.rs`; inspect
+   disabled) and add to the sheet in `crates/prism-visual/tests/components.rs`
+   (and `tests/focus.rs` if it takes focus); inspect
    `target/prism-visual/` diffs, then `PRISM_UPDATE_GOLDENS=1`.
 9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace` for
    **both backends** (default, and `--no-default-features --features` with

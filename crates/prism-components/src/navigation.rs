@@ -5,22 +5,30 @@ use std::rc::Rc;
 use gpui_kit::base;
 use gpui_kit::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window,
-    div, prelude::FluentBuilder as _, px,
+    ParentElement, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 use prism_materials::{Material, SurfaceRole};
-use prism_tokens::{Rgba, VisualLanguage};
+use prism_tokens::VisualLanguage;
 
-use crate::controls::{ButtonVariant, ControlSize, IconButton, focus_ring};
+use crate::controls::{ControlSize, IconButton, focus_ring, tooltip};
 use crate::icon::{Icon, IconName};
 use crate::surface::Surface;
+use crate::text::label;
 use crate::theme::{ActivePrism, ToHsla};
 
 type Handler = crate::controls::ClickHandler;
 
 /// Height reserved at the top of a sidebar for the macOS window controls
 /// when the title bar is transparent.
-pub const TRAFFIC_LIGHT_INSET: f32 = 40.0;
+pub const TRAFFIC_LIGHT_INSET: f32 = 46.0;
+
+/// Width of a collapsed sidebar's content: an icon rail that still clears
+/// the macOS window controls above it.
+pub const SIDEBAR_RAIL_WIDTH: f32 = 60.0;
+
+/// Room the macOS window controls need at the leading edge of a toolbar.
+const WINDOW_CONTROLS_WIDTH: f32 = 78.0;
 
 /// A navigation sidebar. Liquid Glass renders it as an inset floating panel
 /// (native glass where the Material Engine can realize it, otherwise native
@@ -38,8 +46,10 @@ pub struct Sidebar {
     material: Option<Material>,
     header: Option<AnyElement>,
     footer: Option<AnyElement>,
+    footer_section: Option<SidebarSection>,
     sections: Vec<SidebarSection>,
     reserve_titlebar: bool,
+    collapsed: bool,
 }
 
 impl Sidebar {
@@ -50,8 +60,10 @@ impl Sidebar {
             material: None,
             header: None,
             footer: None,
+            footer_section: None,
             sections: vec![],
             reserve_titlebar: cfg!(target_os = "macos"),
+            collapsed: false,
         }
     }
     pub fn width(mut self, width: f32) -> Self {
@@ -70,6 +82,12 @@ impl Sidebar {
         self.footer = Some(footer.into_any_element());
         self
     }
+    /// Items pinned to the bottom (Settings, an account). Unlike a free-form
+    /// [`footer`](Self::footer) they stay reachable when collapsed.
+    pub fn footer_section(mut self, section: SidebarSection) -> Self {
+        self.footer_section = Some(section);
+        self
+    }
     pub fn section(mut self, section: SidebarSection) -> Self {
         self.sections.push(section);
         self
@@ -79,11 +97,17 @@ impl Sidebar {
         self.reserve_titlebar = reserve;
         self
     }
+    /// Shows an icon rail: items keep their position, name and help tag, and
+    /// lose their label; the header and the footer are hidden.
+    pub fn collapsed(mut self, collapsed: bool) -> Self {
+        self.collapsed = collapsed;
+        self
+    }
 }
 
 impl RenderOnce for Sidebar {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let prism = cx.prism();
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let prism = cx.prism().clone();
         let g = prism.tokens().geometry;
         let inset = g.sidebar_inset;
         let mut surface = Surface::new(self.id.clone(), SurfaceRole::Sidebar);
@@ -93,10 +117,46 @@ impl RenderOnce for Sidebar {
         let border =
             inset == 0.0 && !matches!(prism.language(), VisualLanguage::MaterialExpressive);
         let c = *prism.colors();
+        let collapsed = self.collapsed;
+        // One flat column, so the scroll handle can bring any item into view.
+        let mut rows = vec![];
+        let mut selected = None;
+        for (i, section) in self.sections.into_iter().enumerate() {
+            let before = rows.len();
+            let (elements, current) = section.rail(collapsed, i > 0).rows(cx);
+            selected = selected.or(current.map(|ix| before + ix));
+            for (j, element) in elements.into_iter().enumerate() {
+                let gap = match (i, j) {
+                    (0, 0) => 0.0,
+                    (_, 0) if collapsed => 6.0,
+                    (_, 0) => 18.0,
+                    _ => 1.0,
+                };
+                rows.push(div().flex_shrink_0().pt(px(gap)).child(element));
+            }
+        }
+        let state = window.use_keyed_state((self.id.clone(), "shown"), cx, |_, _| {
+            (ScrollHandle::new(), None::<usize>)
+        });
+        let (scroll, shown) = state.read(cx).clone();
+        if selected != shown {
+            if let Some(ix) = selected {
+                scroll.scroll_to_item(ix);
+            }
+            state.update(cx, |state, _| state.1 = selected);
+        }
+        let footer = self.footer.filter(|_| !collapsed);
+        let footer_section = self.footer_section.map(|s| s.rail(collapsed, false));
+        let has_footer = footer.is_some() || footer_section.is_some();
+        let width = if collapsed {
+            SIDEBAR_RAIL_WIDTH
+        } else {
+            self.width
+        };
         div()
             .h_full()
             .flex_shrink_0()
-            .w(px(self.width + inset * 2.0))
+            .w(px(width + inset * 2.0))
             .p(px(inset))
             .child(
                 surface
@@ -107,22 +167,36 @@ impl RenderOnce for Sidebar {
                     .when(self.reserve_titlebar, |s| {
                         s.pt(px(TRAFFIC_LIGHT_INSET - inset))
                     })
-                    .when_some(self.header, |s, h| {
-                        s.child(div().px(px(14.0)).pb(px(8.0)).child(h))
+                    .when_some(self.header.filter(|_| !collapsed), |s, h| {
+                        s.child(div().px(px(16.0)).pt(px(2.0)).pb(px(12.0)).child(h))
                     })
                     .child(
                         div()
                             .id((self.id.clone(), "scroll"))
                             .flex_1()
                             .overflow_y_scroll()
+                            .track_scroll(&scroll)
+                            .min_h_0()
                             .px(px(8.0))
-                            .pb(px(8.0))
+                            .pb(px(12.0))
                             .flex()
                             .flex_col()
-                            .gap(px(14.0))
-                            .children(self.sections),
+                            .children(rows),
                     )
-                    .when_some(self.footer, |s, f| s.child(div().p(px(10.0)).child(f))),
+                    .when(has_footer, |s| {
+                        s.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_shrink_0()
+                                .gap(px(8.0))
+                                .border_t_1()
+                                .border_color(c.separator.hsla())
+                                .p(px(8.0))
+                                .children(footer)
+                                .children(footer_section),
+                        )
+                    }),
             )
     }
 }
@@ -132,6 +206,8 @@ impl RenderOnce for Sidebar {
 pub struct SidebarSection {
     title: Option<SharedString>,
     items: Vec<SidebarItem>,
+    rail: bool,
+    divided: bool,
 }
 
 impl SidebarSection {
@@ -139,12 +215,16 @@ impl SidebarSection {
         Self {
             title: Some(title.into()),
             items: vec![],
+            rail: false,
+            divided: false,
         }
     }
     pub fn untitled() -> Self {
         Self {
             title: None,
             items: vec![],
+            rail: false,
+            divided: false,
         }
     }
     pub fn item(mut self, item: SidebarItem) -> Self {
@@ -155,34 +235,62 @@ impl SidebarSection {
         self.items.extend(items);
         self
     }
+    /// Set by a collapsed sidebar; `divided` separates it from the previous
+    /// section, since a rail has no titles to do it.
+    fn rail(mut self, rail: bool, divided: bool) -> Self {
+        (self.rail, self.divided) = (rail, divided);
+        self
+    }
+    /// The title and the items, and which of them is selected.
+    fn rows(self, cx: &App) -> (Vec<AnyElement>, Option<usize>) {
+        let c = *cx.prism().colors();
+        let ty = cx.prism().tokens().typography.caption;
+        let count = self.items.len();
+        let rail = self.rail;
+        let mut rows = vec![];
+        if rail && self.divided {
+            rows.push(
+                div()
+                    .h(px(1.0))
+                    .mx(px(10.0))
+                    .mb(px(5.0))
+                    .bg(c.separator.hsla())
+                    .into_any_element(),
+            );
+        }
+        if let Some(title) = self.title.filter(|_| !rail) {
+            rows.push(
+                div()
+                    .px(px(8.0))
+                    .pb(px(5.0))
+                    .child(
+                        label(title, ty.size)
+                            .text_size(px(ty.size))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c.text_secondary.hsla()),
+                    )
+                    .into_any_element(),
+            );
+        }
+        let before = rows.len();
+        let selected = self.items.iter().position(|item| item.selected);
+        rows.extend(
+            self.items
+                .into_iter()
+                .enumerate()
+                .map(|(i, item)| item.position(i + 1, count).rail(rail).into_any_element()),
+        );
+        (rows, selected.map(|ix| before + ix))
+    }
 }
 
 impl RenderOnce for SidebarSection {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let c = *cx.prism().colors();
-        let ty = cx.prism().tokens().typography.caption;
-        let count = self.items.len();
         div()
             .flex()
             .flex_col()
             .gap(px(1.0))
-            .when_some(self.title, |d, t| {
-                d.child(
-                    div()
-                        .px(px(8.0))
-                        .pb(px(4.0))
-                        .text_size(px(ty.size))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(c.text_tertiary.hsla())
-                        .child(t),
-                )
-            })
-            .children(
-                self.items
-                    .into_iter()
-                    .enumerate()
-                    .map(move |(i, item)| item.position(i + 1, count)),
-            )
+            .children(self.rows(cx).0)
     }
 }
 
@@ -195,6 +303,7 @@ pub struct SidebarItem {
     badge: Option<SharedString>,
     selected: bool,
     position: (usize, usize),
+    rail: bool,
     on_click: Option<Handler>,
 }
 
@@ -207,6 +316,7 @@ impl SidebarItem {
             badge: None,
             selected: false,
             position: (1, 1),
+            rail: false,
             on_click: None,
         }
     }
@@ -226,6 +336,10 @@ impl SidebarItem {
         self.position = (index, count);
         self
     }
+    fn rail(mut self, rail: bool) -> Self {
+        self.rail = rail;
+        self
+    }
 }
 
 impl RenderOnce for SidebarItem {
@@ -236,9 +350,10 @@ impl RenderOnce for SidebarItem {
         let language = prism.language();
         let h = g.row_height;
         let (sel_bg, sel_fg, icon_fg) = match language {
-            VisualLanguage::MaterialExpressive => (c.accent_subtle, c.accent_text, c.accent_text),
-            VisualLanguage::LiquidGlass => (c.text.with_alpha(0.1), c.text, c.accent),
-            _ => (c.selection, c.text, c.accent_text),
+            VisualLanguage::MaterialExpressive => {
+                (c.accent_subtle, c.on_accent_subtle, c.on_accent_subtle)
+            }
+            _ => (c.selected, c.text, c.accent_text),
         };
         let radius = match language {
             VisualLanguage::MaterialExpressive => h / 2.0,
@@ -252,34 +367,63 @@ impl RenderOnce for SidebarItem {
             .aria_position_in_set(self.position.0)
             .aria_size_of_set(self.position.1)
             .accessibility_label(self.label.clone())
-            .justify_start()
+            .map(|b| {
+                if self.rail {
+                    // The rail keeps the count in the tooltip and a dot on the icon.
+                    let tip = match &self.badge {
+                        Some(n) => format!("{} · {n}", self.label).into(),
+                        None => self.label.clone(),
+                    };
+                    b.justify_center().tooltip(tooltip(tip, None))
+                } else {
+                    b.justify_start()
+                }
+            })
             .w_full()
             .h(px(h))
             .px(px(8.0))
             .gap(px(8.0))
             .rounded(px(radius))
             .text_color(if self.selected { sel_fg } else { c.text }.hsla())
-            .when(self.selected, |b| {
-                b.bg(sel_bg.hsla()).font_weight(FontWeight::MEDIUM)
-            })
+            .font_weight(FontWeight::MEDIUM)
+            .when(self.selected, |b| b.bg(sel_bg.hsla()))
             .when(!self.selected, |b| b.hover(|s| s.bg(c.hover_layer.hsla())))
             .cursor_pointer()
             .when_some(on_click, |b, f| b.on_click(move |e, w, cx| f(e, w, cx)))
             .when_some(self.icon, |b, i| {
-                b.child(Icon::new(i).size(16.0).color(if self.selected {
+                let icon = Icon::new(i).size(16.0).color(if self.selected {
                     icon_fg
                 } else {
                     c.text_secondary
+                });
+                let dot = self.rail && self.badge.is_some();
+                b.child(div().relative().flex().child(icon).when(dot, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top(px(-2.0))
+                            .right(px(-3.0))
+                            .size(px(6.0))
+                            .rounded_full()
+                            .bg(c.accent.hsla()),
+                    )
                 }))
             })
-            .child(div().flex_1().truncate().child(self.label))
-            .when_some(self.badge, |b, badge| {
+            .when(!self.rail, |b| {
+                let ty = &prism.tokens().typography;
                 b.child(
-                    div()
-                        .text_size(px(prism.tokens().typography.caption.size))
-                        .text_color(c.text_tertiary.hsla())
-                        .child(badge),
+                    label(self.label, ty.body.size)
+                        .flex_1()
+                        .min_w_0()
+                        .truncate(),
                 )
+                .when_some(self.badge, |b, badge| {
+                    b.child(
+                        label(badge, ty.caption.size)
+                            .text_size(px(ty.caption.size))
+                            .text_color(c.text_secondary.hsla()),
+                    )
+                })
             });
         focus_ring(item, cx)
     }
@@ -294,6 +438,7 @@ pub struct Toolbar {
     title: Option<AnyElement>,
     trailing: Vec<AnyElement>,
     draggable: bool,
+    reserve_window_controls: bool,
 }
 
 impl Toolbar {
@@ -304,6 +449,7 @@ impl Toolbar {
             title: None,
             trailing: vec![],
             draggable: true,
+            reserve_window_controls: false,
         }
     }
     pub fn leading(mut self, el: impl IntoElement) -> Self {
@@ -323,27 +469,44 @@ impl Toolbar {
         self.draggable = draggable;
         self
     }
+    /// Leaves room for the macOS window controls at the leading edge, for a
+    /// window whose sidebar is hidden or that has none.
+    pub fn reserve_window_controls(mut self, reserve: bool) -> Self {
+        self.reserve_window_controls = reserve && cfg!(target_os = "macos");
+        self
+    }
 }
 
 impl RenderOnce for Toolbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let g = cx.prism().tokens().geometry;
+        let edge = cx.prism().tokens().spacing.xl;
         let h = (g.control_md + 16.0).max(44.0);
+        let has_leading = !self.leading.is_empty();
         let bar = div()
             .flex()
             .flex_shrink_0()
             .items_center()
             .gap(px(8.0))
             .h(px(h))
-            .px(px(12.0))
+            .pr(px(12.0))
+            // Controls have padding of their own; a bare title starts where
+            // the page's content does.
+            .pl(px(if has_leading { 12.0 } else { edge }))
+            .when(self.reserve_window_controls, |d| {
+                d.pl(px(WINDOW_CONTROLS_WIDTH))
+            })
             .w_full()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .children(self.leading),
-            )
+            .when(has_leading, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_shrink_0()
+                        .items_center()
+                        .gap(px(6.0))
+                        .children(self.leading),
+                )
+            })
             .child(
                 div()
                     .flex_1()
@@ -355,6 +518,7 @@ impl RenderOnce for Toolbar {
             .child(
                 div()
                     .flex()
+                    .flex_shrink_0()
                     .items_center()
                     .gap(px(6.0))
                     .children(self.trailing),
@@ -468,8 +632,8 @@ impl RenderOnce for Tabs {
             VisualLanguage::MaterialExpressive | VisualLanguage::Professional
         );
         let h = g.control_md;
-        let count = self.tabs.len();
         let selected = self.selected;
+        let body = prism.tokens().typography.body.size;
         let on_select = self.on_select.clone();
         let caption = prism.tokens().typography.caption.size;
         div()
@@ -503,15 +667,11 @@ impl RenderOnce for Tabs {
                             .px(px(12.0))
                             .gap(px(6.0))
                             .text_color(fg.hsla())
-                            .font_weight(if is_sel {
-                                FontWeight::SEMIBOLD
-                            } else {
-                                FontWeight::MEDIUM
-                            })
+                            .font_weight(FontWeight::MEDIUM)
                             .cursor_pointer()
                             .when(!underline, |b| {
                                 b.rounded(px(h / 2.0))
-                                    .when(is_sel, |b| b.bg(c.control.hsla()))
+                                    .when(is_sel, |b| b.bg(c.selected.hsla()))
                                     .when(!is_sel, |b| b.hover(|s| s.bg(c.hover_layer.hsla())))
                             })
                             .when(underline && !is_sel, |b| {
@@ -523,7 +683,7 @@ impl RenderOnce for Tabs {
                             .when_some(icon, |b, icon| {
                                 b.child(Icon::new(icon).size(15.0).color(fg))
                             })
-                            .child(label)
+                            .child(crate::text::label(label, body))
                             .when_some(badge, |b, n| {
                                 b.child(
                                     div()
@@ -532,7 +692,7 @@ impl RenderOnce for Tabs {
                                         .bg(c.control.hsla())
                                         .text_size(px(caption))
                                         .text_color(c.text_secondary.hsla())
-                                        .child(n),
+                                        .child(crate::text::label(n, caption)),
                                 )
                             })
                             .when(underline && is_sel, |b| {
@@ -563,7 +723,6 @@ impl RenderOnce for Tabs {
                                         .bg(c.accent.hsla()),
                                 )
                             });
-                        let _ = count;
                         focus_ring(tab, cx).into_any_element()
                     }),
             )
@@ -600,6 +759,7 @@ impl RenderOnce for Breadcrumbs {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = *cx.prism().colors();
         let radius_xs = cx.prism().tokens().geometry.radius_xs;
+        let body = cx.prism().tokens().typography.body.size;
         let last = self.crumbs.len().saturating_sub(1);
         let on_select = self.on_select.clone();
         let mut children: Vec<AnyElement> = vec![];
@@ -614,10 +774,9 @@ impl RenderOnce for Breadcrumbs {
             }
             if i == last {
                 children.push(
-                    div()
+                    label(crumb, body)
                         .text_color(c.text.hsla())
                         .font_weight(FontWeight::MEDIUM)
-                        .child(crumb)
                         .into_any_element(),
                 );
             } else {
@@ -632,7 +791,7 @@ impl RenderOnce for Breadcrumbs {
                     .when_some(on_select, move |b, f| {
                         b.on_click(move |_, w, cx| f(i, w, cx))
                     })
-                    .child(crumb);
+                    .child(label(crumb, body));
                 children.push(focus_ring(link, cx).into_any_element());
             }
         }
@@ -702,6 +861,7 @@ impl RenderOnce for Pagination {
         let c = *cx.prism().colors();
         let g = cx.prism().tokens().geometry;
         let h = g.control_sm;
+        let body = cx.prism().tokens().typography.body.size;
         let page = self.page;
         let pages = self.pages;
         let f = self.on_change.clone();
@@ -748,11 +908,11 @@ impl RenderOnce for Pagination {
                                 .px(px(6.0))
                                 .rounded(px(g.control_corner(h)))
                                 .cursor_pointer()
-                                .text_color(if sel { c.on_accent } else { c.text }.hsla())
-                                .when(sel, |b| b.bg(c.accent.hsla()))
+                                .text_color(if sel { c.text } else { c.text_secondary }.hsla())
+                                .when(sel, |b| b.bg(c.selected.hsla()))
                                 .when(!sel, |b| b.hover(|s| s.bg(c.hover_layer.hsla())))
                                 .on_click(go(p))
-                                .child(p.to_string());
+                                .child(label(p.to_string(), body));
                             focus_ring(b, cx).into_any_element()
                         }
                     }),
@@ -765,9 +925,6 @@ impl RenderOnce for Pagination {
             )
     }
 }
-
-#[allow(dead_code)]
-fn _assert_variants(_: ButtonVariant, _: Rgba) {}
 
 #[cfg(test)]
 mod tests {

@@ -459,6 +459,8 @@ def main():
     ap.add_argument("--stacks", default="kit,kit-eq,prism")
     ap.add_argument("--backends", default="pre,fast")
     ap.add_argument("--baseline", default=None, help="git ref of PRISM 0.2 to compare against")
+    ap.add_argument("--baseline-label", default="prism-0.2",
+                    help="stack name the baseline is reported under")
     ap.add_argument("--bezel", action="store_true", help="build and run bench/bezel-reference")
     ap.add_argument("--extra-bin", action="append", default=[])
     ap.add_argument("--no-build", action="store_true")
@@ -501,7 +503,7 @@ def main():
             else:
                 jobs.append((bins[b], ["--stack", stack], None))
         if b in baseline:
-            jobs.append((baseline[b], ["--stack", "prism"], "prism-0.2"))
+            jobs.append((baseline[b], ["--stack", "prism"], args.baseline_label))
     jobs += [(p, [], None) for p in extras.values()]
 
     out = Path(args.out)

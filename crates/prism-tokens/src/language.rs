@@ -96,6 +96,24 @@ pub enum ColorMode {
 }
 
 impl ColorMode {
+    pub const ALL: [ColorMode; 3] = [ColorMode::Light, ColorMode::Dark, ColorMode::System];
+
+    /// Stable identifier for configuration files and CLI flags.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            ColorMode::Light => "light",
+            ColorMode::Dark => "dark",
+            ColorMode::System => "system",
+        }
+    }
+
+    /// Parses a [`slug`](Self::slug), in any case.
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|v| v.slug().eq_ignore_ascii_case(slug.trim()))
+    }
+
     /// Resolves against the current system appearance.
     pub const fn resolve(self, system: Appearance) -> Appearance {
         match self {
@@ -126,6 +144,22 @@ pub enum Density {
 impl Density {
     pub const ALL: [Density; 3] = [Density::Compact, Density::Regular, Density::Comfortable];
 
+    /// Stable identifier for configuration files and CLI flags.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Density::Compact => "compact",
+            Density::Regular => "regular",
+            Density::Comfortable => "comfortable",
+        }
+    }
+
+    /// Parses a [`slug`](Self::slug), in any case.
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|v| v.slug().eq_ignore_ascii_case(slug.trim()))
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Density::Compact => "Compact",
@@ -150,6 +184,25 @@ pub enum ContrastLevel {
     #[default]
     Standard,
     High,
+}
+
+impl ContrastLevel {
+    pub const ALL: [ContrastLevel; 2] = [ContrastLevel::Standard, ContrastLevel::High];
+
+    /// Stable identifier for configuration files and CLI flags.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            ContrastLevel::Standard => "standard",
+            ContrastLevel::High => "high",
+        }
+    }
+
+    /// Parses a [`slug`](Self::slug), in any case.
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|v| v.slug().eq_ignore_ascii_case(slug.trim()))
+    }
 }
 
 /// Everything needed to resolve a complete token set.

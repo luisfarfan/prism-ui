@@ -58,6 +58,22 @@ impl From<IconName> for Icon {
     }
 }
 
+/// An icon that is not in the application's asset bundle draws nothing, which
+/// is easy to miss: say so once per icon in debug builds.
+#[cfg(debug_assertions)]
+fn warn_if_missing(name: IconName, cx: &App) {
+    thread_local! {
+        static CHECKED: RefCell<std::collections::HashSet<SharedString>> = RefCell::default();
+    }
+    let path: SharedString = name.path();
+    if CHECKED.with(|checked| !checked.borrow_mut().insert(path.clone())) {
+        return;
+    }
+    if !matches!(cx.asset_source().load(&path), Ok(Some(_))) {
+        log::error!("prism: icon {path} is not in the asset bundle and draws nothing");
+    }
+}
+
 impl RenderOnce for Icon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let size = self
@@ -68,6 +84,8 @@ impl RenderOnce for Icon {
             .or_else(|| self.tone.map(|t| t.color(cx)))
             .map(|c| c.hsla())
             .unwrap_or_else(|| window.text_style().color);
+        #[cfg(debug_assertions)]
+        warn_if_missing(self.name, cx);
         svg()
             .path(self.name.path())
             .flex_shrink_0()

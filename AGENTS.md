@@ -30,7 +30,8 @@ every application that uses it.
 | OS detection, AppKit/Win32 calls | `prism-platform` (only place with `unsafe` FFI) |
 | Components, theme runtime, Kit theming | `prism-components` |
 | Public facade, `run`, prelude | `prism-ui` |
-| Stories, examples, evidence | `apps/gallery` |
+| Headless captures, layout/contrast audit, goldens | `prism-visual` |
+| Stories, example apps, evidence | `apps/gallery` |
 
 ## Gates (run before proposing a change)
 ```bash
@@ -40,11 +41,15 @@ cargo test --workspace
 cargo test -p prism-components --test native_lifecycle   # macOS desktop session
 cargo run --release -p prism-gallery -- --bench          # frame timings
 ```
-Visual changes: review `target/prism-visual/*-diff.png`, then
-`PRISM_UPDATE_GOLDENS=1 cargo test -p prism-components --test rendering` and
-commit the new goldens. Record architectural decisions as a new ADR in
+Visual changes: open the captures in `target/prism-visual/` (components,
+patterns, overlays, focus and every Gallery page, with a `report.json` per
+suite; `docs/guides/visual-quality.md`). Review `*-diff.png`, then
+`PRISM_UPDATE_GOLDENS=1 cargo test -p prism-visual --test components` and
+commit the new goldens. Also look at the running Gallery: captures cannot show
+native glass, focus traversal or scrolling. Record architectural decisions as a new ADR in
 `docs/adr/`.
 
 ## Skills
-`skills/prism-ui/` (using PRISM in an app) and `skills/prism-component/`
-(adding a component) are written for Claude Code and Codex.
+`skills/prism-design/` (designing, reviewing and certifying an app's
+interface), `skills/prism-ui/` (using PRISM's API in an app) and
+`skills/prism-component/` (adding a component) are written for Claude Code and Codex.

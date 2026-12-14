@@ -76,8 +76,48 @@ pub fn on_color(bg: Rgba) -> Rgba {
     }
 }
 
+/// How far (OKLCH lightness) a saturated fill may be darkened so that white
+/// text reads on it, before dark text is the better choice.
+const WHITE_TEXT_SHIFT: f32 = 0.12;
+
+/// A solid fill and the text color that sits on it, at `ratio` or better.
+///
+/// Native controls put white on blue, red and purple fills even where black
+/// has the higher WCAG ratio. So a saturated `seed` keeps its hue and is
+/// darkened slightly until white passes; seeds that would need more than a
+/// slight change (yellow, mint, light gray) get dark text instead.
+pub fn solid_pair(seed: Rgba, ratio: f32) -> (Rgba, Rgba) {
+    let seed = seed.with_alpha(1.0);
+    let lch = seed.to_oklch();
+    let allowed = if ratio > 4.5 {
+        WHITE_TEXT_SHIFT * 2.0
+    } else {
+        WHITE_TEXT_SHIFT
+    };
+    let darkened = ensure_contrast(seed, Rgba::WHITE, ratio);
+    if lch.l - darkened.to_oklch().l <= allowed {
+        return (darkened, Rgba::WHITE);
+    }
+    let on = on_color(seed);
+    (ensure_contrast(seed, on, ratio), on)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn saturated_fills_take_white_text_and_light_ones_do_not() {
+        for seed in [0x0A84FF, 0x007AFF, 0x5E5CE6, 0xFF453A, 0xD64550] {
+            let (fill, on) = solid_pair(Rgba::hex(seed), 4.5);
+            assert_eq!(on, Rgba::WHITE, "{seed:06x}");
+            assert!(on.contrast(fill) >= 4.5, "{seed:06x}");
+        }
+        for seed in [0xFFD60A, 0xFAFAFA, 0x30D158, 0xFF9F0A] {
+            let (fill, on) = solid_pair(Rgba::hex(seed), 4.5);
+            assert_ne!(on, Rgba::WHITE, "{seed:06x}");
+            assert!(on.contrast(fill) >= 4.5, "{seed:06x}");
+        }
+    }
+
     use super::*;
 
     #[test]

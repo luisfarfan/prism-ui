@@ -26,11 +26,11 @@ uses, and pin Kit exactly like PRISM does.
 
 ```toml
 # gpui-pre (default)
-prism-ui = "0.3"
+prism-ui = "0.4"
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component"] }
 
 # gpui-fast
-prism-ui = { version = "0.3", default-features = false, features = ["gpui-fast"] }
+prism-ui = { version = "0.4", default-features = false, features = ["gpui-fast"] }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-fast", "component"] }
 ```
 
@@ -122,7 +122,7 @@ cargo test --workspace                                   # with gpui-kit/test-su
 
 - **No hard-coded visuals.** Nothing in your views should carry literal
   colors, radii, font sizes or durations; read `cx.prism()`. A cheap gate:
-  `rg -n 'rgb\(|rgba\(|hsla\(|Rgba::hex\(' src/ -g '!theme*'` returns nothing
+  `rg -n '\b(rgb|rgba|hsla)\(|Rgba::(hex|new)\(|#[0-9a-fA-F]{6}\b' src/` returns nothing
   except the brand color you pass to `PrismSettings`.
 - **No look-alike components.** A new control or variant is added to
   `prism-components` (with a Gallery story and tests), then consumed.

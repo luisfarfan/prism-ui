@@ -1,0 +1,19 @@
+//! Every Gallery page, audited in every visual language and appearance.
+//! `PRISM_PAGE=<slug>` checks one page while working on it.
+
+use gpui_kit::AppContext as _;
+use prism_gallery::app::{Gallery, Page};
+use prism_visual::{Scene, Suite};
+
+fn main() {
+    let only = std::env::var("PRISM_PAGE").ok();
+    let mut suite = Suite::new("gallery");
+    for page in Page::all().filter(|p| only.as_ref().is_none_or(|o| *o == p.slug())) {
+        for scene in Scene::matrix(1320.0, 860.0) {
+            suite.check(&page.slug(), scene, move |window, cx| {
+                cx.new(|cx| Gallery::new(page, false, window, cx))
+            });
+        }
+    }
+    suite.finish();
+}

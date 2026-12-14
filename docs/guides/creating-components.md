@@ -19,6 +19,6 @@
 5. **Gallery story**: add it to the right page in `apps/gallery/src/pages`
    with variants, states and a code sample.
 6. **Tests**: a behavior/accessibility test in `tests/ui.rs`; add it to the
-   visual sheet in `tests/rendering.rs` and refresh goldens
+   visual sheet in `crates/prism-visual/tests/components.rs` and refresh goldens
    (`PRISM_UPDATE_GOLDENS=1`) after reviewing the images.
 7. **Docs**: rustdoc on the type with a short example.

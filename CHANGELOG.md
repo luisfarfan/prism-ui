@@ -4,6 +4,80 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
+## [0.4.0] - Unreleased — Visual excellence
+### Added
+- `prism-visual`: renders real views headlessly in any language, mode and size
+  and audits them (clipped and overlapping text, cut or overlapping controls,
+  unnamed controls, contrast measured on pixels), with goldens and a JSON
+  report. Apps use it as a dev-dependency (`docs/guides/visual-quality.md`,
+  ADR 0019).
+- Layout: `Page`, `Section`, `Grid` (balances its last row), `PropertyList`,
+  `ActionBar`. Collections: `List`, `ListRow`, `Table`, `TableColumn`. Forms:
+  `Picker`, `MenuButton`, `more_menu`, `SettingsGroup`, `SettingsRow`.
+- `LogView::from_fn` for logs that are not a `Vec`, and `LogView::follow`.
+- `Text::heading(id, level)`, `IconButton::small`, `Sidebar::footer_section`
+  (stays reachable when collapsed).
+- `slug()` / `from_slug()` for `ColorMode`, `Density`, `ContrastLevel` and
+  `PerformancePolicy`, to persist settings.
+- `Badge::plain`: a dot and a word without a fill, for states repeated down a
+  list or kept in a status bar.
+- The segments of a `SegmentedControl` have the id `(control id, "index")`.
+- `audited_text(div, text)`: text an app styles itself, checked by the
+  layout audit like `Text`.
+- `code_spans(text, cx)` and `Text::code_spans`: `` `code` `` in a message is
+  set in the monospace font without its backticks. `Banner` and `EmptyState`
+  messages do it by themselves.
+- `TableColumn::optional`: the column leaves a table too narrow for all of
+  them, the last optional one first.
+- `IconTile`: an icon on a coloured tile, to tell objects apart in a list.
+- `control_sized(control, size, cx)`: a GPUI Kit input or select with the
+  height and text size of PRISM's controls.
+- `select(state, size, cx)`: a GPUI Kit select sized like PRISM's controls,
+  with the up-and-down chevrons of `Picker` and macOS pop-up buttons.
+- `open_command_palette_with(window, cx, query, …)`: a palette opened from
+  text typed elsewhere shows that text in its field, so its results never
+  appear without the query that found them.
+- `ColorScheme::on_accent_subtle`: text on `accent_subtle`. Material uses its
+  on-secondary-container role, so tonal buttons no longer look disabled.
+- Skill `prism-design`: design, review and certify an app's interface.
+- Debug builds log an icon that is missing from the bundled assets.
+
+### Changed
+- Selection of rows, navigation and segments is neutral; the accent means
+  primary action, focus and on (ADR 0018). Apps that match on selection
+  colours should read `colors().selected`.
+- Text on the accent is white whenever the accent can be tuned to 4.5:1.
+- Dark surfaces step up in lightness from canvas to overlay; secondary and
+  tertiary text reach 4.5:1 on every ground they are used on.
+- An interrupted spring keeps its velocity.
+- Disabled buttons sit on a faint fill with dimmed text instead of fading
+  whole; light-mode control fills are stronger.
+- `Field` marks an invalid control with a danger outline, and its required
+  asterisk sits on the label's baseline.
+- The `Sidebar` keeps the selected item in view; a `Toolbar` without leading
+  content starts its title at the page's edge.
+- `LogView` aligns its sources in one column.
+- The large Professional switch is 40 × 23.
+- A collapsed `Sidebar` keeps each item's badge as a dot on its icon, with
+  the count in the tooltip, and spaces its sections closer.
+- `SettingsGroup` titles sit on the page's edge, like `Section` titles.
+- Table cells line up on their first line when one of them wraps.
+- A `LogView` line scrolled half out of view fades at the top edge.
+- Command palette, confirm dialog and toasts redrawn.
+- The Gallery is built from complete applications (Launcher, Dashboard, Runs,
+  Workspace, Secrets, Settings) as well as component stories. Its sidebar no
+  longer carries diagnostics; they are on the Materials and Diagnostics pages.
+
+### Fixed
+- Keyboard focus filled transparent controls (lists, ghost buttons, links,
+  tabs) with solid accent and hid their content. It is now a ring.
+- Reduce Motion never reached GPUI Kit, so Kit dialogs and menus kept
+  animating.
+- Descenders were clipped in labels and buttons.
+- Segmented controls and badges stretched to fill their parent.
+- A `Table` too wide for its window crushed its flexible column to an
+  ellipsis and painted headings over each other.
+
 ## [0.3.1] - 2026-12-09
 ### Fixed
 - `overlays::confirm` now shows its Cancel and confirm buttons. It opened a

@@ -1,15 +1,16 @@
 //! Developer-tool components: log viewer, terminal container, code editor
 //! and diff viewer frames.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::component::diff::{Diff, DiffFile, DiffState};
 use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
-    uniform_list,
+    InteractiveElement as _, IntoElement, ParentElement, Pixels, RenderOnce, ScrollStrategy,
+    SharedString, StatefulInteractiveElement as _, Styled, UniformListScrollHandle, Window, div,
+    prelude::FluentBuilder as _, px, uniform_list,
 };
 
 use crate::display::Status;
@@ -61,19 +62,48 @@ pub struct LogLine {
 #[derive(IntoElement)]
 pub struct LogView {
     id: ElementId,
-    lines: Rc<Vec<LogLine>>,
+    lines: Lines,
     min_level: LogLevel,
-    wrap: bool,
+    follow: bool,
+}
+
+/// Where a log's lines come from.
+#[derive(Clone)]
+enum Lines {
+    Buffer(Rc<Vec<LogLine>>),
+    /// A source the application owns and appends to, read by index.
+    Source(usize, Rc<dyn Fn(usize) -> LogLine>),
 }
 
 impl LogView {
     pub fn new(id: impl Into<ElementId>, lines: Rc<Vec<LogLine>>) -> Self {
         Self {
             id: id.into(),
-            lines,
+            lines: Lines::Buffer(lines),
             min_level: LogLevel::Trace,
-            wrap: false,
+            follow: false,
         }
+    }
+    /// A log over an append-only source: `line(ix)` is only called for the
+    /// rows on screen, so a growing log is never copied. Filter in the
+    /// source; [`min_level`](Self::min_level) applies to [`LogView::new`].
+    pub fn from_fn(
+        id: impl Into<ElementId>,
+        count: usize,
+        line: impl Fn(usize) -> LogLine + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            lines: Lines::Source(count, Rc::new(line)),
+            min_level: LogLevel::Trace,
+            follow: false,
+        }
+    }
+    /// Keeps the newest line in view as lines arrive, until the reader
+    /// scrolls up; scrolling back to the end resumes following.
+    pub fn follow(mut self, follow: bool) -> Self {
+        self.follow = follow;
+        self
     }
     /// Hides lines below `level`.
     pub fn min_level(mut self, level: LogLevel) -> Self {
@@ -81,6 +111,10 @@ impl LogView {
         self
     }
 }
+
+/// Longest source shown in full, in characters. Messages start after the
+/// longest source seen so far, so they line up and never move back.
+const MAX_SOURCE: usize = 24;
 
 struct FilterCache {
     lines: Rc<Vec<LogLine>>,
@@ -93,37 +127,63 @@ impl RenderOnce for LogView {
         let c = *cx.prism().colors();
         let mono = cx.prism().mono_font();
         let size = cx.prism().tokens().typography.mono.size;
-        // Filtering 50k lines every frame is wasted work: cache the visible
-        // indices until the line buffer (by identity) or the level changes.
-        // Callers replace the `Rc` when they append, so identity suffices.
-        let cache = window.use_keyed_state((self.id.clone(), "prism-log-filter"), cx, |_, _| {
-            None::<FilterCache>
-        });
-        let cached = cache.read(cx).as_ref().and_then(|f| {
-            (Rc::ptr_eq(&f.lines, &self.lines) && f.min_level == self.min_level)
-                .then(|| f.visible.clone())
-        });
-        let filtered = match cached {
-            Some(visible) => visible,
-            None => {
-                let visible: Rc<Vec<usize>> = Rc::new(
-                    self.lines
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, l)| l.level >= self.min_level)
-                        .map(|(i, _)| i)
-                        .collect(),
-                );
-                let entry = FilterCache {
-                    lines: self.lines.clone(),
-                    min_level: self.min_level,
-                    visible: visible.clone(),
-                };
-                cache.update(cx, |c, _| *c = Some(entry));
-                visible
+        let radius = cx.prism().tokens().geometry.radius_md;
+        let (count, line): (usize, Rc<dyn Fn(usize) -> LogLine>) = match self.lines {
+            Lines::Source(count, line) => (count, line),
+            Lines::Buffer(lines) => {
+                // Filtering 50k lines every frame is wasted work: cache the
+                // visible indices until the line buffer (by identity) or the
+                // level changes. Callers replace the `Rc` when they append,
+                // so identity suffices.
+                let cache =
+                    window.use_keyed_state((self.id.clone(), "prism-log-filter"), cx, |_, _| {
+                        None::<FilterCache>
+                    });
+                let cached = cache.read(cx).as_ref().and_then(|f| {
+                    (Rc::ptr_eq(&f.lines, &lines) && f.min_level == self.min_level)
+                        .then(|| f.visible.clone())
+                });
+                let visible = cached.unwrap_or_else(|| {
+                    let visible: Rc<Vec<usize>> = Rc::new(
+                        lines
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, l)| l.level >= self.min_level)
+                            .map(|(i, _)| i)
+                            .collect(),
+                    );
+                    let entry = FilterCache {
+                        lines: lines.clone(),
+                        min_level: self.min_level,
+                        visible: visible.clone(),
+                    };
+                    cache.update(cx, |c, _| *c = Some(entry));
+                    visible
+                });
+                (visible.len(), Rc::new(move |ix| lines[visible[ix]].clone()))
             }
         };
-        let lines = self.lines.clone();
+        let scroll = window
+            .use_keyed_state((self.id.clone(), "prism-log-scroll"), cx, |_, _| {
+                (
+                    UniformListScrollHandle::new(),
+                    0usize,
+                    Rc::new(Cell::new(0)),
+                )
+            })
+            .clone();
+        let (handle, seen, widest) = scroll.read(cx).clone();
+        if self.follow && count != seen {
+            let at_end = {
+                let state = handle.0.borrow();
+                let base = &state.base_handle;
+                seen == 0 || base.max_offset().y + base.offset().y <= px(size * 2.0)
+            };
+            if at_end && count > 0 {
+                handle.scroll_to_item(count - 1, ScrollStrategy::Bottom);
+            }
+            scroll.update(cx, |state, _| state.1 = count);
+        }
         let statuses = [
             LogLevel::Trace,
             LogLevel::Debug,
@@ -132,17 +192,27 @@ impl RenderOnce for LogView {
             LogLevel::Error,
         ]
         .map(|l| (l, l.status().colors(cx)));
-        let _ = self.wrap;
+        let ground = c.code_background;
         div()
+            .relative()
             .size_full()
-            .bg(c.code_background.hsla())
+            .rounded(px(radius))
+            .overflow_hidden()
+            .bg(ground.hsla())
             .font_family(mono)
             .text_size(px(size))
             .child(
-                uniform_list(self.id, filtered.len(), move |range, _, _| {
-                    range
-                        .map(|ix| {
-                            let line = &lines[filtered[ix]];
+                uniform_list(self.id, count, move |range, _, _| {
+                    let lines: Vec<_> = range.map(&*line).collect();
+                    for line in &lines {
+                        let chars = line.source.chars().count().min(MAX_SOURCE);
+                        widest.set(widest.get().max(chars));
+                    }
+                    // A monospace advance is three fifths of its size.
+                    let source_width = px((widest.get() as f32 * size * 0.61).ceil());
+                    lines
+                        .into_iter()
+                        .map(|line| {
                             let s = statuses
                                 .iter()
                                 .find(|(l, _)| *l == line.level)
@@ -150,6 +220,7 @@ impl RenderOnce for LogView {
                                 .unwrap_or(statuses[2].1);
                             div()
                                 .flex()
+                                .w_full()
                                 .gap(px(10.0))
                                 .px(px(12.0))
                                 .h(px(size + 8.0))
@@ -181,6 +252,8 @@ impl RenderOnce for LogView {
                                 .child(
                                     div()
                                         .flex_shrink_0()
+                                        .w(source_width)
+                                        .truncate()
                                         .text_color(c.accent_text.hsla())
                                         .child(line.source.clone()),
                                 )
@@ -195,9 +268,26 @@ impl RenderOnce for LogView {
                         })
                         .collect()
                 })
+                .track_scroll(&handle)
+                .py(px(6.0))
                 .size_full(),
             )
+            // A line scrolled half out of view fades instead of being cut.
+            .child(edge_fade(ground, true, px(size + 4.0)))
     }
+}
+
+/// A band over the top (or bottom) edge of scrolled content that fades from
+/// `ground` to transparent, so a row cut by the edge reads as scrolled.
+pub(crate) fn edge_fade(ground: prism_tokens::Rgba, top: bool, height: Pixels) -> gpui_kit::Div {
+    let (from, to) = (ground.hsla(), ground.with_alpha(0.0).hsla());
+    let band = div().absolute().left_0().right_0().h(height);
+    let band = if top { band.top_0() } else { band.bottom_0() };
+    band.bg(gpui_kit::linear_gradient(
+        if top { 180.0 } else { 0.0 },
+        gpui_kit::linear_color_stop(from, 0.0),
+        gpui_kit::linear_color_stop(to, 1.0),
+    ))
 }
 
 /// Chrome for a terminal emulator or command output: a title bar with a

@@ -153,15 +153,15 @@ pub struct DeployTable {
 impl DeployTable {
     pub fn new(rows: Vec<Deploy>) -> Self {
         let columns = vec![
-            Column::new("service", "Service").width(px(170.)).sortable(),
-            Column::new("env", "Environment").width(px(130.)).sortable(),
-            Column::new("version", "Version").width(px(100.)),
-            Column::new("status", "Status").width(px(140.)),
+            Column::new("service", "Service").width(px(220.)).sortable(),
+            Column::new("env", "Environment").width(px(170.)).sortable(),
+            Column::new("version", "Version").width(px(130.)).sortable(),
+            Column::new("status", "Status").width(px(170.)).sortable(),
             Column::new("duration", "Duration")
-                .width(px(100.))
+                .width(px(120.))
                 .sortable()
                 .text_right(),
-            Column::new("author", "Author").width(px(170.)).sortable(),
+            Column::new("author", "Author").width(px(216.)).sortable(),
         ];
         Self {
             original: rows.clone(),
@@ -197,6 +197,8 @@ impl TableDelegate for DeployTable {
             let o = match col_ix {
                 0 => a.service.cmp(&b.service),
                 1 => a.env.cmp(&b.env),
+                2 => a.version.cmp(&b.version),
+                3 => a.status_label.cmp(&b.status_label),
                 4 => a.duration_s.cmp(&b.duration_s),
                 _ => a.author.cmp(&b.author),
             };
@@ -218,9 +220,7 @@ impl TableDelegate for DeployTable {
             1 => div()
                 .child(Text::secondary(r.env.clone()))
                 .into_any_element(),
-            2 => div()
-                .child(Text::mono(r.version.clone()))
-                .into_any_element(),
+            2 => div().child(Text::new(r.version.clone())).into_any_element(),
             3 => div()
                 .child(Badge::new(r.status_label.clone()).status(r.status).dot())
                 .into_any_element(),

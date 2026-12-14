@@ -8,7 +8,7 @@ use prism_ui::prelude::*;
 use prism_ui::tokens::{TonalPalette, Weight};
 
 use crate::app::{Gallery, Page};
-use crate::story::{code_block, grid, heading, kv, page, row, stack, story};
+use crate::story::{code_block, heading, kv, page, row, stack, story};
 
 pub fn overview(_: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
     let prism = cx.prism();
@@ -21,20 +21,24 @@ pub fn overview(_: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> A
         None,
     );
     let tile = |page: Page, title: &'static str, body: &'static str| {
-        Card::new(SharedString::from(format!("tile-{}", page.slug())))
+        // The whole card is the target, so it needs no button inside.
+        div()
+            .id(SharedString::from(format!("tile-hit-{}", page.slug())))
+            .role(gpui_kit::Role::Link)
+            .aria_label(title)
+            .cursor_pointer()
+            .on_click(Gallery::click(cx, move |g, _, _| g.page = page))
             .child(
-                div()
-                    .id(SharedString::from(format!("tile-hit-{}", page.slug())))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .cursor_pointer()
-                    .on_click(Gallery::click(cx, move |g, _, _| g.page = page))
-                    .child(Icon::new(page.icon()).size(22.).tone(Tone::Accent))
-                    .child(Text::headline(title))
-                    .child(Text::secondary(body)),
+                Card::new(SharedString::from(format!("tile-{}", page.slug()))).child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(Icon::new(page.icon()).size(22.).tone(Tone::Accent))
+                        .child(Text::headline(title))
+                        .child(Text::secondary(body)),
+                ),
             )
-            .w(px(240.))
     };
     page(
         "PRISM UI",
@@ -54,7 +58,7 @@ pub fn overview(_: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> A
             )
             .message(sidebar.reason.explain())
             .into_any_element(),
-            grid(240.)
+            Grid::new("tiles", 260.)
                 .child(tile(
                     Page::Materials,
                     "Materials",
@@ -77,8 +81,8 @@ pub fn overview(_: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> A
                 ))
                 .child(tile(
                     Page::Dashboard,
-                    "Example apps",
-                    "Dashboard, settings, developer workspace and secrets manager.",
+                    "Applications",
+                    "Launcher, operations, runs, workspace, vault and settings.",
                 ))
                 .child(tile(
                     Page::Diagnostics,
@@ -652,7 +656,7 @@ pub fn materials(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
                 .gap(px(24.))
                 .child(
                     stack(14.)
-                        .w(px(320.))
+                        .w(px(400.))
                         .child(Field::new(
                             "Material",
                             SegmentedControl::new("pg-material")

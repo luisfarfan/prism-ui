@@ -1,11 +1,13 @@
 //! Page routing.
 
+mod apps;
 mod components;
-mod examples;
 mod foundations;
 mod native;
+mod patterns;
 mod playground;
 
+pub use apps::{LauncherState, RunsState};
 pub use native::{open_demo_overlay, surface_records};
 pub use playground::acme;
 
@@ -33,9 +35,12 @@ pub fn render(g: &mut Gallery, window: &mut Window, cx: &mut Context<Gallery>) -
         Page::Overlays => components::overlays(g, window, cx),
         Page::Data => components::data(g, window, cx),
         Page::Developer => components::developer(g, window, cx),
-        Page::Dashboard => examples::dashboard(g, window, cx),
-        Page::Settings => examples::settings(g, window, cx),
-        Page::Workspace => examples::workspace(g, window, cx),
-        Page::Secrets => examples::secrets(g, window, cx),
+        Page::Patterns => patterns::patterns(g, window, cx),
+        Page::Launcher => apps::launcher(g, window, cx),
+        Page::Runs => apps::runs(g, window, cx),
+        Page::Dashboard => apps::dashboard(g, window, cx),
+        Page::Settings => apps::settings(g, window, cx),
+        Page::Workspace => apps::workspace(g, window, cx),
+        Page::Secrets => apps::secrets(g, window, cx),
     }
 }

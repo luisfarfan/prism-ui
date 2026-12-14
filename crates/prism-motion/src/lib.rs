@@ -64,6 +64,32 @@ impl Spring {
         }
     }
 
+    /// Position at `t` seconds when the spring starts with `velocity`, in
+    /// distances to the target per second (negative: moving away from it).
+    ///
+    /// This is what makes an interrupted animation continue instead of
+    /// stopping dead and starting again.
+    pub fn value_from(&self, t: f32, velocity: f32) -> f32 {
+        if t <= 0.0 {
+            return 0.0;
+        }
+        let w0 = self.omega();
+        let z = self.damping.max(0.0);
+        // Response of the same oscillator to a unit initial velocity.
+        let impulse = if z < 1.0 - 1e-4 {
+            let wd = w0 * (1.0 - z * z).sqrt();
+            (-z * w0 * t).exp() * (wd * t).sin() / wd
+        } else if (z - 1.0).abs() <= 1e-4 {
+            t * (-w0 * t).exp()
+        } else {
+            let s = (z * z - 1.0).sqrt();
+            let r1 = -w0 * (z - s);
+            let r2 = -w0 * (z + s);
+            ((r1 * t).exp() - (r2 * t).exp()) / (r1 - r2)
+        };
+        self.value(t) + velocity * impulse
+    }
+
     /// Time after which the spring stays within `epsilon` of rest.
     pub fn settle_time(&self, epsilon: f32) -> Duration {
         let mut last_outside = 0.0;
@@ -398,7 +424,15 @@ pub struct Animated {
     to: f32,
     start: Option<Instant>,
     transition: Transition,
+    /// Speed carried over from the interrupted animation, in distances to
+    /// the new target per second. Springs only: a fixed curve has no notion
+    /// of incoming speed.
+    velocity: f32,
 }
+
+/// Carried speed is bounded so that reversing a tiny remaining distance
+/// cannot fling a value far past its target.
+const MAX_CARRIED_VELOCITY: f32 = 30.0;
 
 impl Animated {
     pub fn new(value: f32) -> Self {
@@ -407,6 +441,7 @@ impl Animated {
             to: value,
             start: None,
             transition: Transition::INSTANT,
+            velocity: 0.0,
         }
     }
 
@@ -414,12 +449,30 @@ impl Animated {
         self.to
     }
 
-    /// Starts animating from the current value toward `to`.
+    /// Units per second at `now`.
+    pub fn velocity(&self, now: Instant) -> f32 {
+        if self.is_settled(now) {
+            return 0.0;
+        }
+        let dt = Duration::from_millis(1);
+        (self.value(now + dt) - self.value(now)) / dt.as_secs_f32()
+    }
+
+    /// Starts animating from the current value toward `to`. A spring also
+    /// takes over the current speed, so interrupting it is seamless.
     pub fn animate_to(&mut self, to: f32, transition: Transition, now: Instant) {
         if (to - self.to).abs() < f32::EPSILON {
             return;
         }
-        self.from = self.value(now);
+        let (from, speed) = (self.value(now), self.velocity(now));
+        let distance = to - from;
+        self.velocity = match transition.curve {
+            Curve::Spring(_) if distance.abs() > 1e-4 => {
+                (speed / distance).clamp(-MAX_CARRIED_VELOCITY, MAX_CARRIED_VELOCITY)
+            }
+            _ => 0.0,
+        };
+        self.from = from;
         self.to = to;
         self.transition = transition;
         self.start = (!transition.is_instant()).then_some(now);
@@ -430,6 +483,7 @@ impl Animated {
         self.from = value;
         self.to = value;
         self.start = None;
+        self.velocity = 0.0;
     }
 
     pub fn progress(&self, now: Instant) -> f32 {
@@ -448,7 +502,13 @@ impl Animated {
 
     pub fn value(&self, now: Instant) -> f32 {
         let p = self.progress(now);
-        self.from + (self.to - self.from) * self.transition.sample(p)
+        let k = match self.transition.curve {
+            Curve::Spring(spring) if self.velocity != 0.0 && p < 1.0 => {
+                spring.value_from(p * self.transition.duration.as_secs_f32(), self.velocity)
+            }
+            _ => self.transition.sample(p),
+        };
+        self.from + (self.to - self.from) * k
     }
 
     /// Whether the animation finished (callers stop requesting frames).
@@ -536,6 +596,35 @@ mod tests {
             pro.transition(MotionRole::Enter).duration
                 < glass.transition(MotionRole::Enter).duration
         );
+    }
+
+    /// Interrupting a spring keeps both its position and its speed, whether
+    /// the new target is ahead or behind.
+    #[test]
+    fn interrupted_spring_is_continuous() {
+        let t0 = Instant::now();
+        let ms = |n| Duration::from_millis(n);
+        for spring in [Spring::SNAPPY, Spring::SMOOTH, Spring::BOUNCY] {
+            for next in [0.0, 2.0] {
+                let mut v = Animated::new(0.0);
+                v.animate_to(1.0, Transition::spring(spring), t0);
+                let cut = t0 + ms(60);
+                let (position, speed) = (v.value(cut), v.velocity(cut));
+                assert!(speed > 0.5, "{spring:?} is moving");
+                v.animate_to(next, Transition::spring(spring), cut);
+                assert!((v.value(cut) - position).abs() < 1e-3);
+                assert!(
+                    (v.velocity(cut) - speed).abs() < speed * 0.15,
+                    "{spring:?} -> {next}: {} then {}",
+                    speed,
+                    v.velocity(cut)
+                );
+                let end = cut + Transition::spring(spring).duration;
+                assert!((v.value(end) - next).abs() < 1e-3);
+                // No visible jump on the last frame either.
+                assert!((v.value(end - ms(8)) - next).abs() < 0.02, "{spring:?}");
+            }
+        }
     }
 
     #[test]

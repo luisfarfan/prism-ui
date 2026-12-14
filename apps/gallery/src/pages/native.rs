@@ -522,8 +522,9 @@ pub fn refraction(g: &mut Gallery, window: &mut Window, cx: &mut Context<Gallery
                         .child(
                             stack(2.)
                                 .flex_1()
+                                .min_w_0()
                                 .child(Text::new("Floating glass toolbar").role(TextRole::Headline))
-                                .child(Text::new(label).role(TextRole::Footnote)),
+                                .child(Text::new(label).role(TextRole::Footnote).truncate()),
                         )
                         .child(
                             Button::new(

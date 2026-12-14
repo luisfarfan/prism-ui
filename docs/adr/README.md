@@ -19,3 +19,5 @@
 | [0015](0015-performance-policy.md) | Performance policy and per-window native glass budget | Accepted |
 | [0016](0016-event-driven-preferences-bounded-state.md) | Event-driven preferences; bounded diagnostics and caches | Accepted |
 | [0017](0017-lite-elements.md) | Stateless building blocks render as plain elements | Accepted |
+| [0018](0018-neutral-selection.md) | Selection is neutral; the accent means action, focus and on | Accepted |
+| [0019](0019-visual-quality-crate.md) | Visual checks are a crate that apps run as a test | Accepted |

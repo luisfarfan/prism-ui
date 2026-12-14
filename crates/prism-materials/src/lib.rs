@@ -416,6 +416,22 @@ impl PerformancePolicy {
         PerformancePolicy::VisualFidelity,
     ];
 
+    /// Stable identifier for configuration files and CLI flags.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            PerformancePolicy::Balanced => "balanced",
+            PerformancePolicy::Performance => "performance",
+            PerformancePolicy::VisualFidelity => "visual-fidelity",
+        }
+    }
+
+    /// Parses a [`slug`](Self::slug), in any case.
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|v| v.slug().eq_ignore_ascii_case(slug.trim()))
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             PerformancePolicy::Balanced => "Balanced",

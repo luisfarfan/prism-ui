@@ -58,7 +58,7 @@ A native Storybook built only from PRISM's public API: catalog, playgrounds, dia
 
 ```toml
 [dependencies]
-prism-ui = "0.3"   # or: { version = "0.3", default-features = false, features = ["gpui-fast"] }
+prism-ui = "0.4"   # or: { version = "0.4", default-features = false, features = ["gpui-fast"] }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] } # same backend as prism-ui; GPUI macros resolve this crate by name
 ```
 

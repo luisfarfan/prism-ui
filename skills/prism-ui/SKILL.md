@@ -14,9 +14,12 @@ description: Build or modify a Rust GPUI desktop app's UI with the PRISM UI desi
 3. **Import** `use prism_ui::prelude::*;`. Kit widgets (Input, Select,
    DataTable, Tree, Editor, Diff, Dialog, Notification, Command palette) are
    in `prism_ui::components::kit`.
+   Deciding what a screen should be, or reviewing one: use the
+   `prism-design` skill first.
 4. **Compose** windows with `AppShell::new().sidebar(..).toolbar(..).content(..)`.
    Use `Sidebar`/`SidebarSection`/`SidebarItem`, `Toolbar`/`ToolbarGroup`,
-   `Card`, `Stat`, `Banner`, `Field`, `labeled(..)`, `Tabs`,
+   `Page`, `Section`, `Grid`, `List`, `Table`, `PropertyList`, `ActionBar`,
+   `Picker`, `SettingsGroup`, `Card`, `Stat`, `Banner`, `Field`, `labeled(..)`, `Tabs`,
    `SegmentedControl`, `Button` (`primary/tonal/outline/ghost/destructive/link`),
    `Switch`, `Checkbox`, `Radio`, `Badge`, `Chip`, `Avatar`, `ProgressBar`,
    `EmptyState`, `LogView`, `TerminalFrame`, `CodeEditor`, `DiffView`.
@@ -48,7 +51,8 @@ description: Build or modify a Rust GPUI desktop app's UI with the PRISM UI desi
    Some(CustomLanguage::new(name, base, |config, tokens| ..)))`.
 9. **Missing component?** Do not build a look-alike in the app. Add it to
    PRISM (see the `prism-component` skill) or ask the user.
-10. **Verify**: run the app; for tests use `gpui-kit/test-support` and the
+10. **Verify**: run the app; add a `prism-visual` suite
+   (`docs/guides/visual-quality.md`); for behaviour tests use `gpui-kit/test-support` and the
    pattern in `crates/prism-components/tests/ui.rs`.
 
 ## Adopting PRISM in an existing GPUI Kit app
@@ -60,7 +64,7 @@ alone. The decisions to make, in order:
    Choose `gpui-fast` only for glass that must refract scrolling in-window
    content and when its extra memory per composited layer is acceptable
    (`docs/benchmarks-0.3.md`). Never enable both. Both are tested in CI.
-2. **Dependencies**: `prism-ui = "0.3"` plus a direct `gpui-kit = "=0.13.0"`
+2. **Dependencies**: `prism-ui = "0.4"` plus a direct `gpui-kit = "=0.13.0"`
    with the same backend feature.
 3. **Init**: replace `gpui_kit::init(cx)` with `prism_ui::init(settings, cx)`
    (new apps: `prism_ui::run`).

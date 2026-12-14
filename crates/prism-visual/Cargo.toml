@@ -1,0 +1,49 @@
+[package]
+name = "prism-visual"
+description = "Visual quality checks for PRISM UI applications: headless captures, layout and contrast audits, and golden images."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["gui", "development-tools::testing"]
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[features]
+default = ["gpui-pre"]
+gpui-pre = ["gpui-kit/gpui-pre", "prism-components/gpui-pre", "prism-materials/gpui-pre"]
+gpui-fast = ["gpui-kit/gpui-fast", "prism-components/gpui-fast", "prism-materials/gpui-fast"]
+
+[dependencies]
+gpui-kit = { workspace = true, features = ["component", "assets", "x11", "test-support"] }
+prism-components = { workspace = true, features = ["test-support"] }
+prism-materials.workspace = true
+prism-tokens.workspace = true
+anyhow.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = "1"
+
+[[test]]
+name = "components"
+harness = false
+
+[[test]]
+name = "audit"
+harness = false
+
+[[test]]
+name = "patterns"
+harness = false
+
+[[test]]
+name = "overlays"
+harness = false
+
+[[test]]
+name = "focus"
+harness = false
