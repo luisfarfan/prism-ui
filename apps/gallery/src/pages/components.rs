@@ -479,6 +479,25 @@ pub fn navigation(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) ->
                 cx,
             ),
             story(
+                "pill-nav",
+                "Pill navigation",
+                "The sections of an app with no sidebar, as one floating pill. The current one is neutral and at full contrast; the accent stays for actions.",
+                stack(16.)
+                    .child(
+                        div().flex().justify_center().child(
+                            PillNav::new("pill-1")
+                                .items(["Clean", "Apps", "Optimize", "Analyze", "Status"])
+                                .selected(g.pill)
+                                .on_select(Gallery::on(cx, |g, v, _, _| g.pill = v)),
+                        ),
+                    )
+                    .child(div().flex().justify_center().child(Text::secondary(
+                        ["Clean", "Apps", "Optimize", "Analyze", "Status"][g.pill.min(4)],
+                    ))),
+                r#"PillNav::new("sections").items(["Clean", "Apps", "Status"]).selected(ix).on_select(|ix, _, cx| { /* … */ })"#,
+                cx,
+            ),
+            story(
                 "breadcrumbs",
                 "Breadcrumbs & pagination",
                 "",

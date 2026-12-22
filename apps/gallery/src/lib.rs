@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! prism-gallery [--page <slug>] [--language liquid-glass|material-expressive|professional|minimal]
-//!               [--mode system|light|dark] [--backdrop] [--bench]
+//!               [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench]
 //!               [--custom-language acme] [--demo-overlay popover|menu|palette|hud|tooltip]
 //! ```
 //!
@@ -36,7 +36,16 @@ struct Args {
     backdrop: bool,
     bench: bool,
     acme: bool,
+    ambient: Option<prism_ui::tokens::Rgba>,
 }
+
+/// The ambient tints the Gallery offers, by slug.
+pub(crate) const AMBIENTS: [(&str, prism_ui::tokens::Rgba); 4] = [
+    ("ember", prism_ui::tokens::Rgba::hex(0xB8860B)),
+    ("night", prism_ui::tokens::Rgba::hex(0x2B3A8C)),
+    ("wine", prism_ui::tokens::Rgba::hex(0x8C2B4A)),
+    ("moss", prism_ui::tokens::Rgba::hex(0x3F7D4E)),
+];
 
 fn parse_args() -> Args {
     let mut args = Args {
@@ -46,6 +55,7 @@ fn parse_args() -> Args {
         backdrop: false,
         bench: false,
         acme: false,
+        ambient: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -63,6 +73,10 @@ fn parse_args() -> Args {
                     _ => ColorMode::System,
                 }
             }
+            "--ambient" => {
+                let slug = it.next().unwrap_or_default();
+                args.ambient = AMBIENTS.iter().find(|a| a.0 == slug).map(|a| a.1);
+            }
             "--backdrop" => args.backdrop = true,
             "--bench" => args.bench = true,
             "--custom-language" => args.acme = it.next().as_deref() == Some("acme"),
@@ -73,7 +87,7 @@ fn parse_args() -> Args {
             }
             "--help" | "-h" => {
                 println!(
-                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>]"
+                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>]"
                 );
                 println!(
                     "pages: {}",
@@ -98,6 +112,7 @@ pub fn run() {
     if let Some(l) = args.language {
         settings = settings.language(l);
     }
+    settings.ambient = args.ambient;
     let (page, bench, with_backdrop, acme) = (args.page, args.bench, args.backdrop, args.acme);
     // The Diagnostics page lists every surface, GPUI fills included.
     prism_ui::diagnostics::set_detailed(true);

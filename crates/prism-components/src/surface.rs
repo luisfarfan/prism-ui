@@ -166,9 +166,22 @@ impl Surface {
     /// The resolution this surface will use, for diagnostics.
     pub fn resolution(&self, cx: &App) -> Resolution {
         let prism = cx.prism();
-        let material = self
-            .material
-            .unwrap_or_else(|| prism.default_material(self.role));
+        // Glass shows the desktop, which knows nothing of the window's
+        // ambient tint: beside a tinted canvas it reads as a gray slab from
+        // another app. A tinted window therefore gets tinted, opaque chrome
+        // unless the surface asks for a material by name.
+        let chrome = matches!(
+            self.role,
+            SurfaceRole::Sidebar | SurfaceRole::Inspector | SurfaceRole::Toolbar
+        );
+        let tinted = chrome && prism.colors().ambient_glow.is_some();
+        let material = self.material.unwrap_or_else(|| {
+            if tinted {
+                Material::Solid
+            } else {
+                prism.default_material(self.role)
+            }
+        });
         let placement = self.placement.unwrap_or(self.role.default_placement());
         prism.resolve_material(material, self.role, placement, self.tint)
     }

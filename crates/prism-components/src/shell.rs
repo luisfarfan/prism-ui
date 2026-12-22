@@ -4,7 +4,7 @@ use gpui_kit::base::InteractiveElementExt as _;
 use gpui_kit::{
     AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement, RenderOnce, Size, Stateful, Styled, TitlebarOptions, Window, WindowBounds,
-    WindowControlArea, WindowOptions, div, point, prelude::FluentBuilder as _, px, size,
+    WindowControlArea, WindowOptions, div, point, prelude::FluentBuilder as _, px, relative, size,
 };
 use prism_tokens::VisualLanguage;
 
@@ -161,6 +161,23 @@ impl RenderOnce for AppShell {
                     .flex()
                     .flex_col()
                     .bg(content_bg.hsla())
+                    // An ambient tint lights the top of the content plane and
+                    // fades into it. Still an opaque plane: glass stays on chrome.
+                    .when_some(c.ambient_glow, |d, glow| {
+                        d.relative().child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(relative(0.62))
+                                .bg(gpui_kit::linear_gradient(
+                                    180.0,
+                                    gpui_kit::linear_color_stop(glow.hsla(), 0.0),
+                                    gpui_kit::linear_color_stop(content_bg.hsla(), 1.0),
+                                )),
+                        )
+                    })
                     .children(self.toolbar)
                     .child(
                         div()

@@ -22,6 +22,9 @@ pub struct StatusColors {
 pub struct SemanticColors {
     /// Window background behind all content.
     pub background: Rgba,
+    /// With an ambient tint, the lighter color the top of the window fades
+    /// from, down to `background`. `None` without a tint: the canvas is flat.
+    pub ambient_glow: Option<Rgba>,
     /// Default content surface (panels, cards on background).
     pub surface: Rgba,
     /// Surface one step above `surface` (cards on surfaces, inputs).
@@ -89,7 +92,34 @@ struct Neutrals {
     chroma: f32,
 }
 
-fn neutrals(language: VisualLanguage, brand: Rgba) -> Neutrals {
+/// Chroma of an ambient tint. Enough for the canvas to have a color of its
+/// own, little enough that status colors and the accent still stand out.
+fn ambient_chroma(dark: bool, high: bool) -> f32 {
+    match (high, dark) {
+        (true, _) => 0.012,
+        (false, true) => 0.034,
+        (false, false) => 0.014,
+    }
+}
+
+/// The hue an ambient tint contributes, unless it is too gray to have one
+/// or the language derives its neutrals itself.
+fn ambient_hue(config: &ThemeConfig) -> Option<f32> {
+    let lch = config.ambient?.to_oklch();
+    (config.language != VisualLanguage::MaterialExpressive && lch.c >= 0.02).then_some(lch.h)
+}
+
+fn neutrals(config: &ThemeConfig, brand: Rgba) -> Neutrals {
+    let language = config.language;
+    if let Some(hue) = ambient_hue(config) {
+        return Neutrals {
+            hue,
+            chroma: ambient_chroma(
+                config.appearance.is_dark(),
+                config.contrast == ContrastLevel::High,
+            ),
+        };
+    }
     match language {
         // Apple system grays are very slightly cool.
         VisualLanguage::LiquidGlass => Neutrals {
@@ -154,7 +184,7 @@ impl SemanticColors {
         let dark = appearance.is_dark();
         let high = config.contrast == ContrastLevel::High;
         let brand = config.brand.unwrap_or(language.default_brand(appearance));
-        let n = neutrals(language, brand);
+        let n = neutrals(config, brand);
         let np = TonalPalette::new(n.hue, n.chroma);
 
         // Background / surface tones per language (light, dark).
@@ -174,6 +204,15 @@ impl SemanticColors {
         let surface_sunken = np.tone(sunken_t);
         let sidebar = np.tone(side_t);
         let overlay = np.tone(if dark { raised_t + 3.0 } else { 100.0 });
+        // The glow stays within the tones text is already checked against
+        // (below `surface_raised` in dark, above `surface_sunken` in light).
+        let ambient_glow = (ambient_hue(config).is_some() && !high).then(|| {
+            TonalPalette::new(n.hue, n.chroma * 1.5).tone(if dark {
+                bg_t + 5.0
+            } else {
+                bg_t - 2.0
+            })
+        });
 
         let ink = np.tone(if dark { 96.0 } else { 12.0 });
         let text = ensure_contrast(ink, background, if high { 12.0 } else { 9.0 });
@@ -285,6 +324,7 @@ impl SemanticColors {
 
         let mut scheme = Self {
             background,
+            ambient_glow,
             surface,
             surface_raised,
             surface_sunken,
@@ -463,14 +503,22 @@ mod tests {
                         Some(Rgba::hex(0x00C7BE)),
                         Some(Rgba::hex(0xE0E0E0)),
                     ] {
-                        out.push(ThemeConfig {
-                            language,
-                            appearance,
-                            brand,
-                            density: Density::Regular,
-                            contrast,
-                            text_size: 13.0,
-                        });
+                        for ambient in [
+                            None,
+                            Some(Rgba::hex(0xB8860B)),
+                            Some(Rgba::hex(0x2B3A8C)),
+                            Some(Rgba::hex(0x8C2B4A)),
+                        ] {
+                            out.push(ThemeConfig {
+                                language,
+                                appearance,
+                                brand,
+                                density: Density::Regular,
+                                contrast,
+                                text_size: 13.0,
+                                ambient,
+                            });
+                        }
                     }
                 }
             }
@@ -535,9 +583,74 @@ mod tests {
             for ground in [c.background, c.surface, c.accent_subtle] {
                 assert!(c.accent_text.contrast(ground) >= 4.5, "accent_text {label}");
             }
+            if let Some(glow) = c.ambient_glow {
+                assert!(c.text.contrast(glow) >= 7.0, "text on glow {label}");
+                assert!(
+                    c.text_secondary.contrast(glow) >= 4.5,
+                    "secondary on glow {label}"
+                );
+            }
             for s in [c.success, c.warning, c.danger, c.info] {
                 assert!(s.text.contrast(s.subtle) >= 4.5, "status {label}");
                 assert!(s.on_base.contrast(s.base) >= 4.5, "status base {label}");
+            }
+        }
+    }
+
+    /// An ambient tint moves the hue of the canvas and nothing else: the
+    /// planes keep their lightness steps, and no tint means no change.
+    #[test]
+    fn ambient_tints_the_canvas_only() {
+        let hue = |x: Rgba| x.to_oklch().h;
+        let l = |x: Rgba| x.to_oklch().l;
+        let warm = Rgba::hex(0xB8860B);
+        for language in VisualLanguage::ALL {
+            for appearance in [Appearance::Light, Appearance::Dark] {
+                let plain = ThemeConfig::new(language, appearance);
+                let base = SemanticColors::generate(&plain);
+                assert_eq!(base.ambient_glow, None);
+                let tinted = SemanticColors::generate(&plain.ambient(warm));
+                if language == VisualLanguage::MaterialExpressive {
+                    assert_eq!(tinted, base, "Material ignores the tint");
+                    continue;
+                }
+                assert!(
+                    (hue(tinted.surface) - hue(warm)).abs() < 12.0,
+                    "{language:?}"
+                );
+                assert!((l(tinted.background) - l(base.background)).abs() < 0.02);
+                assert_eq!(tinted.accent, base.accent);
+                let glow = tinted.ambient_glow.expect("a tint has a glow");
+                if appearance.is_dark() {
+                    assert!(l(glow) > l(tinted.background));
+                    assert!(l(glow) < l(tinted.surface_raised));
+                }
+                // A gray tint has no hue to give.
+                let gray = SemanticColors::generate(&plain.ambient(Rgba::hex(0x808080)));
+                assert_eq!(gray, base);
+            }
+        }
+    }
+
+    #[test]
+    fn dark_surfaces_step_up_with_a_tint() {
+        for language in VisualLanguage::ALL {
+            if language == VisualLanguage::MaterialExpressive {
+                continue;
+            }
+            let c = SemanticColors::generate(
+                &ThemeConfig::new(language, Appearance::Dark).ambient(Rgba::hex(0x2B3A8C)),
+            );
+            let l = |x: Rgba| x.to_oklch().l;
+            let steps = [
+                c.surface_sunken,
+                c.background,
+                c.surface,
+                c.surface_raised,
+                c.overlay,
+            ];
+            for pair in steps.windows(2) {
+                assert!(l(pair[1]) - l(pair[0]) >= 0.02, "{language:?} {steps:?}");
             }
         }
     }

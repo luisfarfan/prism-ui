@@ -53,6 +53,9 @@ pub struct PrismSettings {
     pub follow_system_accent: bool,
     /// Where native materials are worth their cost (default Balanced).
     pub performance_policy: PerformancePolicy,
+    /// Ambient tint: the canvas and surfaces take on this color's hue, and
+    /// the top of the window glows with it. `None` keeps the neutral canvas.
+    pub ambient: Option<Rgba>,
 }
 
 impl Default for PrismSettings {
@@ -68,6 +71,7 @@ impl Default for PrismSettings {
             increase_contrast: None,
             follow_system_accent: false,
             performance_policy: PerformancePolicy::Balanced,
+            ambient: None,
         }
     }
 }
@@ -85,6 +89,12 @@ impl PrismSettings {
 
     pub fn brand(mut self, brand: Rgba) -> Self {
         self.brand = Some(brand);
+        self
+    }
+
+    /// Tints the canvas and surfaces toward `ambient`'s hue.
+    pub fn ambient(mut self, ambient: Rgba) -> Self {
+        self.ambient = Some(ambient);
         self
     }
 
@@ -238,6 +248,7 @@ impl Prism {
                 ContrastLevel::Standard
             },
             text_size: settings.text_size.clamp(9.0, 26.0),
+            ambient: settings.ambient,
         };
         let mut tokens = Tokens::resolve(&config);
         if let Some(custom) = &custom {

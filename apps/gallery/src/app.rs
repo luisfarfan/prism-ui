@@ -210,6 +210,7 @@ pub struct Gallery {
     pub view_mode: usize,
     pub chips: [bool; 5],
     pub tab: usize,
+    pub pill: usize,
     pub page_num: usize,
     pub loading: bool,
     pub replay: usize,
@@ -331,6 +332,7 @@ impl Gallery {
             view_mode: 0,
             chips: [true, false, true, false, false],
             tab: 0,
+            pill: 4,
             page_num: 4,
             loading: false,
             replay: 0,
@@ -583,6 +585,13 @@ impl Gallery {
             (Some(Rgba::hex(0x059669)), "Emerald"),
             (Some(Rgba::hex(0x0F766E)), "Teal"),
         ];
+        let ambients: [(Option<Rgba>, &str); 5] = [
+            (None, "Neutral"),
+            (Some(crate::AMBIENTS[0].1), "Ember"),
+            (Some(crate::AMBIENTS[1].1), "Night"),
+            (Some(crate::AMBIENTS[2].1), "Wine"),
+            (Some(crate::AMBIENTS[3].1), "Moss"),
+        ];
         let default_brand = language.default_brand(if prism.is_dark() {
             prism_ui::tokens::Appearance::Dark
         } else {
@@ -669,6 +678,32 @@ impl Gallery {
                                 }
                             })
                             .on_click(move |_, _, cx| Prism::update(cx, |s| s.brand = brand))
+                    })),
+            ))
+            .child(Field::new(
+                "Ambient tint",
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .children(ambients.iter().enumerate().map(|(i, (ambient, label))| {
+                        let ambient = *ambient;
+                        let selected = s.ambient == ambient;
+                        div()
+                            .id(SharedString::from(format!("ambient-{i}")))
+                            .size(px(26.))
+                            .rounded_full()
+                            .bg(ambient.unwrap_or(c.control).hsla())
+                            .border_2()
+                            .border_color(if selected { c.text } else { Rgba::TRANSPARENT }.hsla())
+                            .cursor_pointer()
+                            .tooltip({
+                                let label = label.to_string();
+                                move |window, cx| {
+                                    prism_ui::kit::Tooltip::new(label.clone()).build(window, cx)
+                                }
+                            })
+                            .on_click(move |_, _, cx| Prism::update(cx, |s| s.ambient = ambient))
                     })),
             ))
             .child(Field::new(

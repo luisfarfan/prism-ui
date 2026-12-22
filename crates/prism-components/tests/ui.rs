@@ -9,11 +9,13 @@ use gpui_kit::{
     Window, WindowHandle, base::Root, div, prelude::*, px, size,
 };
 use prism_components::{
-    ActivePrism, Button, Checkbox, Chip, IconName, List, ListRow, Picker, Prism, PrismSettings,
-    Radio, SegmentedControl, Switch, Tabs, confirm,
+    ActivePrism, Button, Checkbox, Chip, IconName, List, ListRow, Meter, Picker, PillNav, Prism,
+    PrismSettings, Radio, SegmentedControl, Stat, StatChart, Status, Surface, Switch, Table,
+    TableColumn, Tabs, Text, confirm,
     navigation::{Sidebar, SidebarItem, SidebarSection, page_slots},
 };
-use prism_tokens::{ColorMode, VisualLanguage};
+use prism_materials::{Material, SurfaceRole};
+use prism_tokens::{ColorMode, Rgba, VisualLanguage};
 
 fn open<V: Render>(
     cx: &mut TestAppContext,
@@ -617,4 +619,138 @@ fn a_collapsed_sidebar_keeps_accessible_names(cx: &mut TestAppContext) {
         cx.notify();
     });
     assert!(width(cx) < wide / 2.);
+}
+
+#[derive(Default)]
+struct Sections {
+    section: usize,
+}
+
+impl Render for Sections {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.entity().downgrade();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .child(
+                div().flex().child(
+                    PillNav::new("sections")
+                        .items(["Clean", "Apps", "Status"])
+                        .selected(self.section)
+                        .on_select(move |ix, _, cx| {
+                            this.update(cx, |this, cx| {
+                                this.section = ix;
+                                cx.notify();
+                            })
+                            .ok();
+                        }),
+                ),
+            )
+            .child(
+                Stat::new("load", "Load", "42")
+                    .unit("%")
+                    .chart(StatChart::Area)
+                    .chart_status(Status::Warning)
+                    .spark([1., 3., 2., 5.]),
+            )
+            .child(
+                Table::new("services", "Services")
+                    .dividers(false)
+                    .column(TableColumn::new("Service"))
+                    .column(TableColumn::new("Load").width(80.))
+                    .row([
+                        Text::new("media").into_any_element(),
+                        Meter::new(0.9).status(Status::Danger).into_any_element(),
+                    ])
+                    .row([
+                        Text::new("ledger").into_any_element(),
+                        Meter::new(0.0).into_any_element(),
+                    ]),
+            )
+    }
+}
+
+fn pill(index: usize) -> ElementId {
+    ("prism-pill", index).into()
+}
+
+#[gpui_kit::test]
+fn pill_navigation_selects_a_section_in_every_language(cx: &mut TestAppContext) {
+    for language in VisualLanguage::ALL {
+        init(cx, language);
+        let (handle, state) = open(cx, size(px(640.), px(480.)), |_, cx| {
+            cx.new(|_| Sections::default())
+        });
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find(pill(0)).role(), Some(Role::Tab), "{language:?}");
+            assert_eq!(window.find(pill(2)).label(), Some("Status"), "{language:?}");
+            assert_eq!(window.find(pill(0)).selected(), Some(true), "{language:?}");
+            assert_eq!(window.find(pill(2)).selected(), Some(false), "{language:?}");
+            // Every section is as tall as the others, and none is clipped
+            // by the window: the pill hugs its items.
+            assert_eq!(
+                window.find(pill(0)).bounds().size.height,
+                window.find(pill(2)).bounds().size.height
+            );
+            window.click(pill(2), cx);
+        })
+        .unwrap();
+        assert_eq!(state.read_with(cx, |s, _| s.section), 2, "{language:?}");
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find(pill(2)).selected(), Some(true), "{language:?}");
+            assert_eq!(window.find(pill(0)).selected(), Some(false), "{language:?}");
+        })
+        .unwrap();
+    }
+}
+
+#[gpui_kit::test]
+fn an_ambient_tint_turns_the_chrome_opaque(cx: &mut TestAppContext) {
+    let chrome = [
+        SurfaceRole::Sidebar,
+        SurfaceRole::Toolbar,
+        SurfaceRole::Inspector,
+    ];
+    for language in VisualLanguage::ALL {
+        init(cx, language);
+        cx.update(|cx| {
+            Prism::update(cx, |s| s.color_mode = ColorMode::Dark);
+            assert_eq!(cx.prism().colors().ambient_glow, None);
+            for role in chrome {
+                let plain = Surface::new("s", role).resolution(cx);
+                assert_eq!(plain.requested, cx.prism().default_material(role));
+            }
+            Prism::update(cx, |s| s.ambient = Some(Rgba::hex(0xB8860B)));
+            let tinted = cx.prism().colors().ambient_glow.is_some();
+            // Material Expressive takes its neutrals from the brand.
+            assert_eq!(tinted, language != VisualLanguage::MaterialExpressive);
+            for role in chrome {
+                let surface = Surface::new("s", role).resolution(cx);
+                if tinted {
+                    assert_eq!(surface.requested, Material::Solid, "{language:?} {role:?}");
+                    assert_eq!(
+                        surface.realization.fill(),
+                        Some(cx.prism().colors().sidebar),
+                        "{language:?} {role:?}"
+                    );
+                }
+                // A material asked for by name is kept.
+                let glass = Surface::new("s", role)
+                    .material(Material::Glass)
+                    .resolution(cx);
+                assert_eq!(glass.requested, Material::Glass);
+            }
+            // Content is not chrome.
+            let card = Surface::new("c", SurfaceRole::Card).resolution(cx);
+            assert_eq!(
+                card.requested,
+                cx.prism().default_material(SurfaceRole::Card)
+            );
+        });
+    }
 }

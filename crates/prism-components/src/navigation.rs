@@ -729,6 +729,140 @@ impl RenderOnce for Tabs {
     }
 }
 
+/// The sections of an application as one floating pill, for the top of a
+/// window that has up to about five of them and no sidebar. The current
+/// section is the one filled shape on the track, in the text color: neutral
+/// and at full contrast, so the accent stays free for actions.
+///
+/// ```ignore
+/// PillNav::new("sections")
+///     .items(["Clean", "Apps", "Status"])
+///     .selected(section)
+///     .on_select(|ix, _, cx| { /* … */ })
+/// ```
+#[derive(IntoElement)]
+pub struct PillNav {
+    id: ElementId,
+    items: Vec<(SharedString, Option<IconName>)>,
+    leading: Option<AnyElement>,
+    selected: usize,
+    on_select: Option<crate::controls::OnValue<usize>>,
+}
+
+impl PillNav {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            items: vec![],
+            leading: None,
+            selected: 0,
+            on_select: None,
+        }
+    }
+    pub fn item(mut self, label: impl Into<SharedString>) -> Self {
+        self.items.push((label.into(), None));
+        self
+    }
+    pub fn item_with_icon(mut self, label: impl Into<SharedString>, icon: IconName) -> Self {
+        self.items.push((label.into(), Some(icon)));
+        self
+    }
+    pub fn items<S: Into<SharedString>>(mut self, labels: impl IntoIterator<Item = S>) -> Self {
+        self.items
+            .extend(labels.into_iter().map(|l| (l.into(), None)));
+        self
+    }
+    /// An element before the first item: the app's mark, or its menu.
+    pub fn leading(mut self, element: impl IntoElement) -> Self {
+        self.leading = Some(element.into_any_element());
+        self
+    }
+    pub fn selected(mut self, index: usize) -> Self {
+        self.selected = index;
+        self
+    }
+    pub fn on_select(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+        self.on_select = Some(Rc::new(f));
+        self
+    }
+}
+
+impl RenderOnce for PillNav {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let prism = cx.prism();
+        let c = *prism.colors();
+        let body = prism.tokens().typography.body.size;
+        let item = prism.tokens().geometry.control_lg;
+        let inset = 4.0;
+        let selected = self.selected;
+        let on_select = self.on_select.clone();
+        div()
+            .id(self.id.clone())
+            .role(Role::TabList)
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(2.0))
+            .p(px(inset))
+            .rounded(px(item / 2.0 + inset))
+            .bg(c.control.hsla())
+            .border_1()
+            .border_color(c.border.hsla())
+            .when_some(self.leading, |d, leading| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .pl(px(4.0))
+                        .pr(px(6.0))
+                        .child(leading),
+                )
+            })
+            .children(
+                self.items
+                    .into_iter()
+                    .enumerate()
+                    .map(move |(i, (label, icon))| {
+                        let is_sel = i == selected;
+                        let on_select = on_select.clone();
+                        let fg = if is_sel {
+                            c.background
+                        } else {
+                            c.text_secondary
+                        };
+                        let tab = base::Button::new(("prism-pill", i))
+                            .role(Role::Tab)
+                            .selected(is_sel)
+                            .aria_selected(is_sel)
+                            .accessibility_label(label.clone())
+                            .h(px(item))
+                            .px(px(16.0))
+                            .gap(px(6.0))
+                            .rounded(px(item / 2.0))
+                            .text_color(fg.hsla())
+                            .font_weight(if is_sel {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .cursor_pointer()
+                            .when(is_sel, |b| b.bg(c.text.hsla()))
+                            .when(!is_sel, |b| {
+                                b.hover(|s| s.bg(c.hover_layer.hsla()).text_color(c.text.hsla()))
+                            })
+                            .when_some(on_select, move |b, f| {
+                                b.on_click(move |_, w, cx| f(i, w, cx))
+                            })
+                            .when_some(icon, |b, icon| {
+                                b.child(Icon::new(icon).size(15.0).color(fg))
+                            })
+                            .child(crate::text::label(label, body));
+                        focus_ring(tab, cx).into_any_element()
+                    }),
+            )
+    }
+}
+
 /// A breadcrumb trail. All but the last crumb are clickable.
 #[derive(IntoElement)]
 pub struct Breadcrumbs {

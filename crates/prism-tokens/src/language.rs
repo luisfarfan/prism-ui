@@ -216,6 +216,10 @@ pub struct ThemeConfig {
     pub contrast: ContrastLevel,
     /// Base text size in points (accessibility text scaling). Default 13.
     pub text_size: f32,
+    /// Ambient tint: a color whose hue the window canvas and its surfaces
+    /// take on. `None` (the default) keeps the language's own neutrals.
+    /// Material Expressive ignores it: its neutrals already follow the brand.
+    pub ambient: Option<Rgba>,
 }
 
 impl Default for ThemeConfig {
@@ -227,6 +231,7 @@ impl Default for ThemeConfig {
             density: Density::default(),
             contrast: ContrastLevel::default(),
             text_size: 13.0,
+            ambient: None,
         }
     }
 }
@@ -252,6 +257,12 @@ impl ThemeConfig {
 
     pub fn contrast(mut self, contrast: ContrastLevel) -> Self {
         self.contrast = contrast;
+        self
+    }
+
+    /// Tints the canvas and surfaces toward `ambient`'s hue.
+    pub fn ambient(mut self, ambient: Rgba) -> Self {
+        self.ambient = Some(ambient);
         self
     }
 }

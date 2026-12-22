@@ -38,8 +38,8 @@ pub use controls::{
     Switch, labeled,
 };
 pub use display::{
-    Avatar, Badge, Banner, Card, Chip, EmptyState, IconTile, Kbd, ProgressBar, Separator, Skeleton,
-    Stat, Status,
+    Avatar, Badge, Banner, Card, Chip, EmptyState, IconTile, Kbd, Meter, ProgressBar, Separator,
+    Skeleton, Stat, StatChart, Status,
 };
 pub use engineering::{
     CodeEditor, DiffView, LogLevel, LogLine, LogView, TerminalFrame, code_editor_state, diff_state,
@@ -48,7 +48,8 @@ pub use forms::{MenuButton, Picker, SettingsGroup, SettingsRow, control_sized, m
 pub use icon::{Icon, IconName, Symbol};
 pub use layout::{ActionBar, Grid, Page, PropertyList, Section};
 pub use navigation::{
-    Breadcrumbs, Pagination, Sidebar, SidebarItem, SidebarSection, Tabs, Toolbar, ToolbarGroup,
+    Breadcrumbs, Pagination, PillNav, Sidebar, SidebarItem, SidebarSection, Tabs, Toolbar,
+    ToolbarGroup,
 };
 pub use overlay_host::{NativeOverlay, OverlayOptions, Side};
 pub use overlays::{Field, confirm, open_command_palette, open_command_palette_with, toast};

@@ -389,6 +389,7 @@ pub struct Table {
     columns: Vec<TableColumn>,
     rows: Vec<Vec<AnyElement>>,
     on_open: Option<OnValue<usize>>,
+    dividers: bool,
 }
 
 impl Table {
@@ -399,7 +400,16 @@ impl Table {
             columns: vec![],
             rows: vec![],
             on_open: None,
+            dividers: true,
         }
+    }
+    /// Whether a hairline separates the rows (default). Without them the
+    /// rows are told apart by their spacing alone: for short tables of
+    /// figures, where the lines would be most of the ink. The header keeps
+    /// its own line.
+    pub fn dividers(mut self, dividers: bool) -> Self {
+        self.dividers = dividers;
+        self
     }
     pub fn column(mut self, column: TableColumn) -> Self {
         self.columns.push(column);
@@ -491,7 +501,10 @@ impl RenderOnce for Table {
                     .items_start()
                     .min_h(px(g.row_height + 6.0))
                     .py(px(4.0))
-                    .when(i > 0, |d| d.border_t_1().border_color(c.separator.hsla()))
+                    .when(i > 0 && self.dividers, |d| {
+                        d.border_t_1().border_color(c.separator.hsla())
+                    })
+                    .when(!self.dividers, |d| d.rounded(px(g.radius_sm)))
                     .when_some(open, |d, open| {
                         d.cursor_pointer()
                             .track_focus(&focus_handle(("prism-table-focus", i), window, cx))

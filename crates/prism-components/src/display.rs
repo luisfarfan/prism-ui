@@ -6,8 +6,8 @@ use std::rc::Rc;
 use gpui_kit::base;
 use gpui_kit::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
-    prelude::FluentBuilder as _, px, relative,
+    ParentElement, PathBuilder, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled,
+    Window, canvas, div, point, prelude::FluentBuilder as _, px, relative,
 };
 use prism_materials::{Material, SurfaceRole};
 use prism_tokens::{Rgba, StatusColors, VisualLanguage};
@@ -771,6 +771,65 @@ impl RenderOnce for ProgressBar {
     }
 }
 
+/// A small level gauge for a table cell or a list row, beside its number.
+/// Neutral unless given a status, so a column of them shows only the
+/// exceptions in color.
+///
+/// ```ignore
+/// Meter::new(0.87).status(Status::Danger)
+/// ```
+pub struct Meter {
+    value: f32,
+    width: f32,
+    status: Option<Status>,
+}
+
+impl Meter {
+    /// `value` in `0.0..=1.0`.
+    pub fn new(value: f32) -> Self {
+        Self {
+            value: value.clamp(0.0, 1.0),
+            width: 48.0,
+            status: None,
+        }
+    }
+    /// Width in points (default 48).
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+    /// Colors the level: keep it for the values that need attention.
+    pub fn status(mut self, status: Status) -> Self {
+        self.status = Some(status);
+        self
+    }
+}
+
+impl RenderOnce for Meter {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let c = *cx.prism().colors();
+        let fill = match self.status {
+            Some(status) => status.colors(cx).base,
+            None => c.text_tertiary,
+        };
+        let height = 4.0;
+        div()
+            .flex_shrink_0()
+            .w(px(self.width))
+            .h(px(height))
+            .rounded(px(height / 2.0))
+            .bg(c.control_pressed.hsla())
+            .child(
+                div()
+                    .h_full()
+                    // A level of zero still shows where the gauge starts.
+                    .w(px((self.width * self.value).max(height)))
+                    .rounded(px(height / 2.0))
+                    .bg(fill.hsla()),
+            )
+    }
+}
+
 /// A shimmering placeholder for loading content.
 pub struct Skeleton {
     width: Option<f32>,
@@ -1024,14 +1083,29 @@ impl RenderOnce for EmptyState {
     }
 }
 
+/// How a [`Stat`] draws its series.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum StatChart {
+    /// A few bars beside the value: discrete periods (days, releases).
+    #[default]
+    Bars,
+    /// A filled curve across the tile: a level over time (load, memory).
+    Area,
+    /// A curve across the tile: a rate over time (traffic, latency).
+    Line,
+}
+
 /// A metric tile for dashboards.
 pub struct Stat {
     card: Card,
     label: SharedString,
     value: SharedString,
+    unit: Option<SharedString>,
     delta: Option<(SharedString, bool)>,
     icon: Option<IconName>,
     spark: Vec<f32>,
+    chart: StatChart,
+    chart_status: Option<Status>,
     caption: Option<SharedString>,
     tone: Tone,
 }
@@ -1046,12 +1120,21 @@ impl Stat {
             card: Card::new(id),
             label: label.into(),
             value: value.into(),
+            unit: None,
             delta: None,
             icon: None,
             spark: vec![],
+            chart: StatChart::default(),
+            chart_status: None,
             caption: None,
             tone: Tone::Primary,
         }
+    }
+    /// The unit of the value ("ms", "%", "GB"), set smaller and quieter
+    /// beside it so the number is what the eye lands on.
+    pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
+        self.unit = Some(unit.into());
+        self
     }
     /// What the number covers ("89% of finished runs").
     pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
@@ -1073,9 +1156,21 @@ impl Stat {
         self.icon = Some(icon);
         self
     }
-    /// A small inline bar sparkline.
+    /// The series behind the value, oldest first. Drawn as [`StatChart::Bars`]
+    /// unless [`chart`](Self::chart) says otherwise.
     pub fn spark(mut self, values: impl IntoIterator<Item = f32>) -> Self {
         self.spark = values.into_iter().collect();
+        self
+    }
+    /// How the series is drawn.
+    pub fn chart(mut self, chart: StatChart) -> Self {
+        self.chart = chart;
+        self
+    }
+    /// Colors the series by what it says (a healthy level, a rising error
+    /// rate). Without it the series is neutral, so color stays a signal.
+    pub fn chart_status(mut self, status: Status) -> Self {
+        self.chart_status = Some(status);
         self
     }
 }
@@ -1084,6 +1179,71 @@ impl Styled for Stat {
     fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
         self.card.style()
     }
+}
+
+/// Height of a curve drawn across a tile.
+const STAT_CURVE_HEIGHT: f32 = 40.0;
+
+/// A smooth curve through `values`, filled down to the baseline when `fill`.
+fn stat_curve(values: Vec<f32>, color: Rgba, fill: bool) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            if values.len() < 2 {
+                return;
+            }
+            let (min, max) = values
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+            let span = (max - min).max(1e-6);
+            let stroke = px(1.5);
+            let (left, top) = (bounds.origin.x, bounds.origin.y + stroke);
+            let (width, height) = (bounds.size.width, bounds.size.height - stroke * 2.);
+            let bottom = bounds.origin.y + bounds.size.height;
+            let last = (values.len() - 1) as f32;
+            // The lowest value keeps a fifth of the height, so a flat series
+            // still reads as a level and not as an empty tile.
+            let points: Vec<_> = values
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let level = 0.2 + 0.8 * (v - min) / span;
+                    point(
+                        left + width * (i as f32 / last),
+                        top + height * (1.0 - level),
+                    )
+                })
+                .collect();
+            let trace = |path: &mut PathBuilder| {
+                for pair in points.windows(2) {
+                    let mid = (pair[0].x + pair[1].x) / 2.;
+                    path.cubic_bezier_to(pair[1], point(mid, pair[0].y), point(mid, pair[1].y));
+                }
+            };
+            if fill {
+                let mut area = PathBuilder::fill();
+                area.move_to(point(left, bottom));
+                area.line_to(points[0]);
+                trace(&mut area);
+                area.line_to(point(left + width, bottom));
+                area.close();
+                if let Ok(area) = area.build() {
+                    // One even wash: a gradient on a path is laid out by
+                    // each backend in its own way, and the curve above
+                    // already says where the level is.
+                    window.paint_path(area, color.with_alpha(0.16).hsla());
+                }
+            }
+            let mut line = PathBuilder::stroke(stroke);
+            line.move_to(points[0]);
+            trace(&mut line);
+            if let Ok(line) = line.build() {
+                window.paint_path(line, color.hsla());
+            }
+        },
+    )
+    .w_full()
+    .h(px(STAT_CURVE_HEIGHT))
 }
 
 impl RenderOnce for Stat {
@@ -1096,6 +1256,23 @@ impl RenderOnce for Stat {
             .cloned()
             .fold(f32::MIN, f32::max)
             .max(1e-6);
+        // Neutral unless the series says something: color is the signal.
+        let series = match self.chart_status {
+            Some(status) => status.colors(cx).base,
+            None if self.chart == StatChart::Bars => c.accent.with_alpha(0.75),
+            None => c.text_secondary,
+        };
+        let bars = self.chart == StatChart::Bars && !self.spark.is_empty();
+        let curve = self.chart != StatChart::Bars && self.spark.len() > 1;
+        let fill = self.chart == StatChart::Area;
+        let spark = self.spark;
+        // The unit sits on the number's baseline: lift it by the difference
+        // between where each line box puts its baseline.
+        let baseline = |role: TextRole| {
+            let style = role.style(cx);
+            (style.line_height - style.size) / 2.0 + style.size * 0.21
+        };
+        let unit_lift = (baseline(TextRole::Title1) - baseline(TextRole::Callout)).max(0.0);
         self.card
             .child(
                 div()
@@ -1122,7 +1299,26 @@ impl RenderOnce for Stat {
                             .flex()
                             .flex_col()
                             .gap(px(4.0))
-                            .child(Text::new(self.value).role(TextRole::Title1).tone(self.tone))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_end()
+                                    .gap(px(3.0))
+                                    .child(
+                                        Text::new(self.value)
+                                            .role(TextRole::Title1)
+                                            .tone(self.tone),
+                                    )
+                                    .when_some(self.unit, |d, unit| {
+                                        d.child(
+                                            div().pb(px(unit_lift)).child(
+                                                Text::new(unit)
+                                                    .role(TextRole::Callout)
+                                                    .tone(Tone::Secondary),
+                                            ),
+                                        )
+                                    }),
+                            )
                             .when_some(self.delta, |d, (delta, pos)| {
                                 d.child(Text::new(delta).role(TextRole::Callout).tone(if pos {
                                     Tone::Success
@@ -1138,18 +1334,19 @@ impl RenderOnce for Stat {
                                 )
                             }),
                     )
-                    .when(!self.spark.is_empty(), |d| {
+                    .when(bars, |d| {
                         d.child(div().flex().items_end().gap(px(2.0)).h(px(36.0)).children(
-                            self.spark.iter().map(|v| {
+                            spark.iter().map(|v| {
                                 div()
                                     .w(px(5.0))
                                     .h(px((v / max * 36.0).max(2.0)))
                                     .rounded(px(radius_xs / 2.0))
-                                    .bg(c.accent.with_alpha(0.75).hsla())
+                                    .bg(series.hsla())
                             }),
                         ))
                     }),
             )
+            .when(curve, |card| card.child(stat_curve(spark, series, fill)))
     }
 }
 
@@ -1161,6 +1358,7 @@ crate::lite::lite_element!(
     Separator,
     Kbd,
     ProgressBar,
+    Meter,
     Skeleton,
     EmptyState,
     Stat,
