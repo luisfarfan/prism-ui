@@ -9,12 +9,12 @@ use gpui_kit::{
     Window, WindowHandle, base::Root, div, prelude::*, px, size,
 };
 use prism_components::{
-    ActivePrism, Button, Checkbox, Chip, IconName, List, ListRow, Meter, Picker, PillNav, Prism,
-    PrismSettings, Radio, SegmentedControl, Stat, StatChart, Status, Surface, Switch, Table,
-    TableColumn, Tabs, Text, confirm,
+    ActivePrism, AppShell, Button, Checkbox, Chip, IconName, List, ListRow, Meter, Picker, PillNav,
+    Prism, PrismSettings, Radio, SafeAreaView, SegmentedControl, Stat, StatChart, Status, Surface,
+    Switch, Table, TableColumn, Tabs, Text, Toolbar, confirm,
     navigation::{Sidebar, SidebarItem, SidebarSection, page_slots},
 };
-use prism_materials::{Material, SurfaceRole};
+use prism_materials::{Material, Placement, SurfaceRole};
 use prism_tokens::{ColorMode, Rgba, VisualLanguage};
 
 fn open<V: Render>(
@@ -745,6 +745,28 @@ fn an_ambient_tint_turns_the_chrome_opaque(cx: &mut TestAppContext) {
                     .resolution(cx);
                 assert_eq!(glass.requested, Material::Glass);
             }
+            // Chrome floating over the app's own content samples that
+            // content, tint included, so it keeps its material wherever the
+            // window is composited. Without composition it would sample the
+            // desktop, and it turns opaque like anchored chrome.
+            let composited = cx.prism().capabilities().window_composition;
+            for role in chrome {
+                let anchored = Surface::new("s", role)
+                    .placement(Placement::Anchored)
+                    .resolution(cx);
+                let floating = Surface::new("s", role)
+                    .placement(Placement::Floating)
+                    .resolution(cx);
+                let default = cx.prism().default_material(role);
+                if tinted {
+                    assert_eq!(anchored.requested, Material::Solid, "{language:?} {role:?}");
+                    let kept = if composited { default } else { Material::Solid };
+                    assert_eq!(floating.requested, kept, "{language:?} {role:?}");
+                } else {
+                    assert_eq!(anchored.requested, default, "{language:?} {role:?}");
+                    assert_eq!(floating.requested, default, "{language:?} {role:?}");
+                }
+            }
             // Content is not chrome.
             let card = Surface::new("c", SurfaceRole::Card).resolution(cx);
             assert_eq!(
@@ -752,5 +774,75 @@ fn an_ambient_tint_turns_the_chrome_opaque(cx: &mut TestAppContext) {
                 cx.prism().default_material(SurfaceRole::Card)
             );
         });
+    }
+}
+
+/// A shell whose content fills the window, with a marker at the content's
+/// origin and another kept inside the safe area.
+struct FullBleed;
+
+impl Render for FullBleed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        AppShell::new()
+            .sidebar(Sidebar::new("nav").section(
+                SidebarSection::new("Library").item(SidebarItem::new(
+                    "home",
+                    "Home",
+                    IconName::House,
+                )),
+            ))
+            .toolbar(Toolbar::new("bar").title(Text::headline("Home")))
+            .full_bleed_content(
+                // Buttons, because the test harness finds elements that
+                // keep state.
+                div()
+                    .relative()
+                    .size_full()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .child(Button::new("plane", "Plane")),
+                    )
+                    .child(SafeAreaView::new(div().child(Button::new("safe", "Safe")))),
+            )
+    }
+}
+
+#[gpui_kit::test]
+fn full_bleed_content_runs_beneath_floating_chrome(cx: &mut TestAppContext) {
+    for language in VisualLanguage::ALL {
+        init(cx, language);
+        let (handle, _) = open(cx, size(px(900.), px(600.)), |_, cx| cx.new(|_| FullBleed));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // The insets are reported by the chrome during layout and read
+            // by the content in the same frame; a second frame proves they
+            // are stable.
+            window.render_frame(cx);
+            let prism = cx.prism();
+            let floats = prism.capabilities().window_composition
+                && prism.default_material(SurfaceRole::Toolbar) == Material::Glass
+                && prism.default_material(SurfaceRole::Sidebar) == Material::Glass;
+            let plane = window.find("plane").bounds();
+            let safe = window.find("safe").bounds();
+            let sidebar = window.find("home").bounds();
+            if floats {
+                // The content starts at the window's corner, beneath
+                // sidebar and toolbar.
+                assert_eq!(plane.origin.x, px(0.), "{language:?}");
+                assert_eq!(plane.origin.y, px(0.), "{language:?}");
+                assert!(safe.origin.y > plane.origin.y, "{language:?}");
+            } else {
+                // Without glass over content the chrome is docked, as with
+                // `.content(..)`, and the content starts where it ends.
+                assert_eq!(plane.origin, safe.origin, "{language:?}");
+                assert!(plane.origin.y > px(0.), "{language:?}");
+            }
+            // Either way the safe area clears the sidebar.
+            assert!(safe.origin.x >= sidebar.right(), "{language:?}");
+        })
+        .unwrap();
     }
 }

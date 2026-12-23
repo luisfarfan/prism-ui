@@ -174,7 +174,12 @@ impl Surface {
             self.role,
             SurfaceRole::Sidebar | SurfaceRole::Inspector | SurfaceRole::Toolbar
         );
-        let tinted = chrome && prism.colors().ambient_glow.is_some();
+        let placement = self.placement.unwrap_or(self.role.default_placement());
+        // Glass composited over the app's own content shows that content,
+        // tint included, so it stays glass.
+        let samples_content =
+            placement == Placement::Floating && prism.capabilities().window_composition;
+        let tinted = chrome && !samples_content && prism.colors().ambient_glow.is_some();
         let material = self.material.unwrap_or_else(|| {
             if tinted {
                 Material::Solid
@@ -182,7 +187,6 @@ impl Surface {
                 prism.default_material(self.role)
             }
         });
-        let placement = self.placement.unwrap_or(self.role.default_placement());
         prism.resolve_material(material, self.role, placement, self.tint)
     }
 }
@@ -289,6 +293,14 @@ impl RenderOnce for Surface {
             .scroll_passthrough
             .clone()
             .or_else(crate::scroll::current);
+        // A toolbar group floating over full-bleed content scrolls that
+        // content. Its handle is registered after the chrome is laid out, so
+        // it is looked up when the wheel turns.
+        let shell = match (&scroll_passthrough, self.role) {
+            (None, SurfaceRole::Toolbar) => crate::shell::chrome(),
+            _ => None,
+        };
+        let scrolls = scroll_passthrough.is_some() || shell.is_some();
         let mut native = None;
         let mut rendered = Rendered::Painted;
         // gpui-fast: glass composited between GPUI layers samples the app's
@@ -444,8 +456,14 @@ impl RenderOnce for Surface {
                         .absolute()
                         .inset_0()
                         .block_mouse_except_scroll()
-                        .when_some(scroll_passthrough, |shield, handle| {
+                        .when(scrolls, |shield| {
                             shield.on_scroll(move |event, window, _| {
+                                let handle = scroll_passthrough
+                                    .clone()
+                                    .or_else(|| shell.as_ref()?.content_scroll());
+                                let Some(handle) = handle else {
+                                    return;
+                                };
                                 let delta = event.delta.pixel_delta(window.line_height());
                                 let max = handle.max_offset();
                                 let offset = handle.offset() + delta;

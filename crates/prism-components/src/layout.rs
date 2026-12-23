@@ -133,6 +133,10 @@ impl RenderOnce for Page {
             .gap(px(space.xl))
             .children(header)
             .children(self.children);
+        // In a full-bleed shell the page fills the window: its text starts
+        // clear of the chrome and scrolls beneath it.
+        let area = crate::shell::claim_safe_area();
+        crate::shell::track_content_scroll(&scroll);
         crate::scroll_scope(
             &scroll,
             div()
@@ -141,9 +145,10 @@ impl RenderOnce for Page {
                 .min_w_0()
                 .overflow_y_scroll()
                 .track_scroll(&scroll)
-                .px(px(space.xl))
-                .pt(px(space.md))
-                .pb(px(space.xxl))
+                .pl(px(space.xl + area.left))
+                .pr(px(space.xl + area.right))
+                .pt(px(space.md + area.top))
+                .pb(px(space.xxl + area.bottom))
                 .child(column),
         )
     }

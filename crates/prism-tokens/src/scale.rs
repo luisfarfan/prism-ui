@@ -222,6 +222,14 @@ pub struct Geometry {
     pub focus_ring_width: f32,
     pub focus_ring_offset: f32,
     pub row_height: f32,
+    /// How far below floating chrome a scroll edge keeps fading out.
+    pub scroll_edge_fade: f32,
+    /// Opacity of a soft scroll edge where it meets the window edge.
+    pub scroll_edge_soft: f32,
+    /// Opacity of a hard scroll edge behind loose text such as a title.
+    pub scroll_edge_hard: f32,
+    /// Scroll distance over which a scroll edge appears.
+    pub scroll_edge_reveal: f32,
 }
 
 impl Geometry {
@@ -253,6 +261,10 @@ impl Geometry {
                 focus_ring_width: 3.0,
                 focus_ring_offset: 1.0,
                 row_height: h(30.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
             },
             VisualLanguage::MaterialExpressive => Self {
                 radius_xs: 6.0,
@@ -278,6 +290,10 @@ impl Geometry {
                 focus_ring_width: 3.0,
                 focus_ring_offset: 2.0,
                 row_height: h(40.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
             },
             VisualLanguage::Professional => Self {
                 radius_xs: 2.0,
@@ -303,6 +319,10 @@ impl Geometry {
                 focus_ring_width: 2.0,
                 focus_ring_offset: 0.0,
                 row_height: h(24.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
             },
             VisualLanguage::Minimal => Self {
                 radius_xs: 3.0,
@@ -328,6 +348,10 @@ impl Geometry {
                 focus_ring_width: 2.0,
                 focus_ring_offset: 2.0,
                 row_height: h(32.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
             },
         }
     }

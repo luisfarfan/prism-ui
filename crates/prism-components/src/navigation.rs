@@ -8,7 +8,7 @@ use gpui_kit::{
     ParentElement, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
     Styled, Window, div, prelude::FluentBuilder as _, px,
 };
-use prism_materials::{Material, SurfaceRole};
+use prism_materials::{Material, Placement, SurfaceRole};
 use prism_tokens::VisualLanguage;
 
 use crate::controls::{ControlSize, IconButton, focus_ring, tooltip};
@@ -109,13 +109,25 @@ impl RenderOnce for Sidebar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let prism = cx.prism().clone();
         let g = prism.tokens().geometry;
-        let inset = g.sidebar_inset;
+        // Over full-bleed content the sidebar is glass that refracts it. The
+        // tokens do not know the system: from macOS 27 that glass runs from
+        // edge to edge of the window; on macOS 26 it is an inset panel.
+        let floating = crate::shell::chrome().is_some();
+        let edge_to_edge = floating && edge_to_edge_sidebar(prism.capabilities());
+        let inset = if edge_to_edge { 0.0 } else { g.sidebar_inset };
         let mut surface = Surface::new(self.id.clone(), SurfaceRole::Sidebar);
         if let Some(m) = self.material {
             surface = surface.material(m);
         }
-        let border =
-            inset == 0.0 && !matches!(prism.language(), VisualLanguage::MaterialExpressive);
+        if floating {
+            surface = surface.placement(Placement::Floating);
+        }
+        if edge_to_edge {
+            surface = surface.radius(0.0);
+        }
+        let border = inset == 0.0
+            && !floating
+            && !matches!(prism.language(), VisualLanguage::MaterialExpressive);
         let c = *prism.colors();
         let collapsed = self.collapsed;
         // One flat column, so the scroll handle can bring any item into view.
@@ -153,6 +165,7 @@ impl RenderOnce for Sidebar {
         } else {
             self.width
         };
+        crate::shell::report(|area| area.left = width + inset * 2.0);
         div()
             .h_full()
             .flex_shrink_0()
@@ -199,6 +212,12 @@ impl RenderOnce for Sidebar {
                     }),
             )
     }
+}
+
+/// Whether a sidebar floating over content reaches the window's edges, as
+/// the system's own do from macOS 27.
+fn edge_to_edge_sidebar(caps: &prism_platform::Capabilities) -> bool {
+    caps.os == prism_platform::Os::MacOs && caps.os_version.is_some_and(|v| v.major >= 27)
 }
 
 /// A titled group of sidebar items.
@@ -483,6 +502,11 @@ impl RenderOnce for Toolbar {
         let edge = cx.prism().tokens().spacing.xl;
         let h = (g.control_md + 16.0).max(44.0);
         let has_leading = !self.leading.is_empty();
+        // Over full-bleed content the bar itself has no material: its groups
+        // are the glass. It still takes clicks, so nothing beneath it does.
+        let floating = crate::shell::chrome().is_some();
+        crate::shell::report(|area| area.top = h);
+        crate::shell::report_loose_text(self.title.is_some());
         let bar = div()
             .flex()
             .flex_shrink_0()
@@ -524,7 +548,17 @@ impl RenderOnce for Toolbar {
                     .children(self.trailing),
             );
         if self.draggable {
-            crate::shell::drag_region(self.id, bar, window, cx).into_any_element()
+            crate::shell::drag_region(self.id, bar, window, cx)
+                .when(floating, |d| d.block_mouse_except_scroll())
+                .into_any_element()
+        } else if floating {
+            div()
+                .id(self.id)
+                .w_full()
+                .flex_shrink_0()
+                .block_mouse_except_scroll()
+                .child(bar)
+                .into_any_element()
         } else {
             bar.into_any_element()
         }
@@ -561,7 +595,13 @@ impl RenderOnce for ToolbarGroup {
         let h = g.control_md + 4.0;
         let glass = cx.prism().language() == VisualLanguage::LiquidGlass;
         let surface = Surface::new(self.id, SurfaceRole::Toolbar).radius(h / 2.0);
-        let surface = if glass {
+        let surface = if glass && crate::shell::chrome().is_some() {
+            // Over full-bleed content the group refracts what scrolls
+            // beneath it.
+            surface
+                .material(Material::Glass)
+                .placement(Placement::Floating)
+        } else if glass {
             surface.material(Material::Glass)
         } else {
             surface

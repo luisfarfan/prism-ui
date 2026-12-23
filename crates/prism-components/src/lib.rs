@@ -54,7 +54,10 @@ pub use navigation::{
 pub use overlay_host::{NativeOverlay, OverlayOptions, Side};
 pub use overlays::{Field, confirm, open_command_palette, open_command_palette_with, toast};
 pub use scroll::{ScrollScope, scroll_scope};
-pub use shell::{AppShell, StatusBar, drag_region, sync_window, window_options};
+pub use shell::{
+    AppShell, SafeArea, SafeAreaView, ScrollEdge, StatusBar, drag_region, safe_area, sync_window,
+    track_content_scroll, window_options,
+};
 pub use surface::{Surface, box_shadows};
 pub use text::{Text, TextRole, Tone, audited_text, code_spans};
 pub use theme::{ActivePrism, CustomLanguage, Prism, PrismSettings, ToHsla};
