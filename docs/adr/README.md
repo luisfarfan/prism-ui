@@ -22,3 +22,4 @@
 | [0018](0018-neutral-selection.md) | Selection is neutral; the accent means action, focus and on | Accepted |
 | [0019](0019-visual-quality-crate.md) | Visual checks are a crate that apps run as a test | Accepted |
 | [0020](0020-full-bleed-shell.md) | Content runs beneath floating chrome; the shell publishes a safe area | Accepted |
+| [0021](0021-control-shape-and-glass-response.md) | Liquid Glass controls are shaped by size and answer a press as glass | Proposed |

@@ -11,7 +11,7 @@ mod budget;
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
 mod composed;
 #[macro_use]
-mod lite;
+mod lens;
 pub mod collection;
 pub mod controls;
 pub mod diagnostics;
@@ -21,6 +21,7 @@ pub mod forms;
 pub mod icon;
 pub mod kit;
 pub mod layout;
+mod lite;
 pub mod media;
 pub mod motion;
 pub mod navigation;

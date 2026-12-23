@@ -34,7 +34,7 @@ pub use caps::{
     WindowBackdropSupport,
 };
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
-pub use composition::{CompositedBackdrop, CompositionStats, MAX_STACKED_LAYERS};
+pub use composition::{CompositedBackdrop, CompositionStats, MAX_STACKED_LAYERS, material_at};
 pub use observe::{SystemObserver, observe_system_changes};
 pub use process::{ProcessSample, SystemConditions};
 pub use symbols::{SymbolImage, sf_symbol};

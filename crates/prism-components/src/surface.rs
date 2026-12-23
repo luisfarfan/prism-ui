@@ -58,6 +58,7 @@ pub struct Surface {
     backing: Option<Rgba>,
     outline: Option<bool>,
     scroll_passthrough: Option<ScrollHandle>,
+    pointer_passthrough: bool,
     children: Vec<AnyElement>,
 }
 
@@ -76,6 +77,7 @@ impl Surface {
             backing: None,
             outline: None,
             scroll_passthrough: None,
+            pointer_passthrough: false,
             children: Vec::new(),
         }
     }
@@ -132,6 +134,12 @@ impl Surface {
     /// inside it. Surfaces inside a [`scroll_scope`](crate::scroll_scope)
     /// pick the scope's handle up automatically; use this only to override
     /// it or for a scroll container you cannot wrap.
+    /// Leaves pointer events to whatever is behind the surface, for glass
+    /// that is only looked through, such as a control's lens.
+    pub fn pointer_passthrough(mut self) -> Self {
+        self.pointer_passthrough = true;
+        self
+    }
     pub fn scroll_passthrough(mut self, handle: &ScrollHandle) -> Self {
         self.scroll_passthrough = Some(handle.clone());
         self
@@ -444,7 +452,7 @@ impl RenderOnce for Surface {
             .when_some(native, |this, view| {
                 this.child(div().absolute().inset_0().child(view))
             })
-            .when(is_native, |this| {
+            .when(is_native && !self.pointer_passthrough, |this| {
                 // GPUI routes mouse events to a hovered native view (and on
                 // gpui-fast a composited native surface blocks what is
                 // behind it). This shield sits above it so hover, clicks and

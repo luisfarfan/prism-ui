@@ -163,6 +163,20 @@ impl CompositionStats {
     }
 }
 
+/// Whether `bounds`, in window coordinates, lies over a composited material
+/// of `window` as last placed.
+pub fn material_at(window: WindowId, bounds: Bounds<Pixels>) -> bool {
+    STACKS.with(|stacks| {
+        stacks.borrow().get(&window).is_some_and(|stack| {
+            stack
+                .members
+                .iter()
+                .filter_map(|member| member.host.get())
+                .any(|host| host.intersects(&bounds))
+        })
+    })
+}
+
 /// A native material (glass or vibrancy) composited between GPUI layers of
 /// one window.
 ///
