@@ -592,6 +592,7 @@ impl Gallery {
             return crate::pages::atlas_toolbar(self, cx).into_any_element();
         }
         let (language, dark) = (cx.prism().language(), cx.prism().is_dark());
+        let glass = language == VisualLanguage::LiquidGlass;
         let lang_ix = VisualLanguage::ALL
             .iter()
             .position(|l| *l == language)
@@ -603,8 +604,14 @@ impl Gallery {
             .when_some(title, |toolbar, title| toolbar.title(title))
             .trailing(
                 ToolbarGroup::new("toolbar-language-group").child(
+                    // In Liquid Glass the group is the track.
                     SegmentedControl::new("toolbar-language")
-                        .size(ControlSize::Small)
+                        .size(if glass {
+                            ControlSize::Medium
+                        } else {
+                            ControlSize::Small
+                        })
+                        .appearance(!glass)
                         .options(["Glass", "Material", "Professional", "Minimal"])
                         .selected(lang_ix)
                         .on_select(|ix, _, cx| {

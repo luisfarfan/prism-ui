@@ -560,7 +560,6 @@ pub fn toolbar(g: &Gallery, cx: &mut Context<Gallery>) -> Toolbar {
         .trailing(
             ToolbarGroup::new("atlas-view-group").child(
                 SegmentedControl::new("atlas-view")
-                    .size(ControlSize::Small)
                     .appearance(false)
                     .options(["All", "Visited", "On Your List"])
                     .selected(g.atlas.view)

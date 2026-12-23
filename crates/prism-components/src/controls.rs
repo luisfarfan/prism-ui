@@ -15,7 +15,7 @@ use gpui_kit::{
 use prism_tokens::{Rgba, VisualLanguage};
 
 use crate::icon::{Icon, IconName};
-use crate::motion::{MotionRole, animated_value};
+use crate::motion::MotionRole;
 use crate::text::{label, weight};
 use crate::theme::{ActivePrism, ToHsla};
 
@@ -461,7 +461,12 @@ impl RenderOnce for Button {
             );
         let disabled = self.disabled || self.loading;
         let icon_only = self.label.is_none();
-        let radius = g.control_corner(height);
+        // An icon alone sits in a circle, whatever its size.
+        let radius = if icon_only {
+            g.control_corner(height).max(height / 2.0)
+        } else {
+            g.control_corner(height)
+        };
         let pad = if icon_only {
             0.0
         } else {
@@ -747,13 +752,16 @@ impl RenderOnce for Switch {
         };
         let c = *cx.prism().colors();
         let inset = 2.0;
-        let t = animated_value(
+        let (t, speed, moving) = crate::motion::animated_motion(
             window,
             cx,
             (self.id.clone(), "knob"),
             if self.checked { 1.0 } else { 0.0 },
             MotionRole::StateChange,
         );
+        // Held, a Liquid Glass knob grows, turns into a lens and stretches
+        // with its speed (see `lens`).
+        let held = crate::lens::knob(&self.id, speed, moving, !self.disabled, window, cx);
         // Material's knob grows when on; Apple's stays constant.
         let knob = match language {
             VisualLanguage::MaterialExpressive => 16.0 + 8.0 * t.clamp(0.0, 1.0),
@@ -804,30 +812,56 @@ impl RenderOnce for Switch {
             .when_some(on_change, |s, f| {
                 s.on_change(move |v, _, w, cx| f(v, w, cx))
             })
-            .child(
-                div()
-                    .relative()
-                    .flex_shrink_0()
-                    .w(px(w))
-                    .h(px(h))
-                    .rounded(px(h / 2.0))
-                    .bg(track.hsla())
-                    .when_some(border, |d, b| d.border_2().border_color(b.hsla()))
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(
-                                (h - knob) / 2.0 - if border.is_some() { 2.0 } else { 0.0 }
-                            ))
-                            .left(px(knob_offset - if border.is_some() { 2.0 } else { 0.0 }))
-                            .size(px(knob))
-                            .rounded(px(knob / 2.0))
-                            .bg(knob_color.hsla())
-                            .shadow(crate::surface::box_shadows(
-                                cx.prism().tokens().elevation.level(1),
-                            )),
-                    ),
-            )
+            .child({
+                let border_inset = if border.is_some() { 2.0 } else { 0.0 };
+                let knob_h = knob + held.grow * 2.0;
+                let knob_w = knob_h + knob * held.stretch;
+                let place = |el: gpui_kit::Div| {
+                    el.absolute()
+                        .top(px((h - knob_h) / 2.0 - border_inset))
+                        .left(px(knob_offset + (knob - knob_w) / 2.0 - border_inset))
+                        .w(px(knob_w))
+                        .h(px(knob_h))
+                };
+                let painted = place(div())
+                    .rounded(px(knob_h / 2.0))
+                    .bg(knob_color.hsla())
+                    .shadow(crate::surface::box_shadows(
+                        cx.prism().tokens().elevation.level(1),
+                    ));
+                let knob = if held.glass {
+                    let (lift, on_change, checked) =
+                        (held.lift(), self.on_change.clone(), self.checked);
+                    place(div())
+                        .child(
+                            crate::lens::lens_surface(
+                                self.id.clone(),
+                                knob_h / 2.0,
+                                move |_, window, cx| {
+                                    lift(cx);
+                                    if let Some(on_change) = &on_change {
+                                        on_change(!checked, window, cx);
+                                    }
+                                },
+                            )
+                            .size_full(),
+                        )
+                        .into_any_element()
+                } else {
+                    painted.into_any_element()
+                };
+                held.track(
+                    div()
+                        .relative()
+                        .flex_shrink_0()
+                        .w(px(w))
+                        .h(px(h))
+                        .rounded(px(h / 2.0))
+                        .bg(track.hsla())
+                        .when_some(border, |d, b| d.border_2().border_color(b.hsla())),
+                )
+                .child(knob)
+            })
             .when_some(self.label, |s, l| {
                 s.child(
                     label(l, cx.prism().tokens().typography.body.size).text_color(c.text.hsla()),
@@ -1112,14 +1146,27 @@ impl RenderOnce for SegmentedControl {
         let height = self.size.height(cx);
         let n = self.options.len().max(1);
         let thumb_shadow = crate::surface::box_shadows(prism.tokens().elevation.level(1));
-        let pos = animated_value(
+        // A held indicator travels to the segment under the press.
+        let aim = crate::lens::held_at(&self.id, window, cx)
+            .map(|share| ((share * n as f32) as usize).min(n - 1))
+            .unwrap_or(self.selected);
+        let (pos, speed, moving) = crate::motion::animated_motion(
             window,
             cx,
             (self.id.clone(), "indicator"),
-            self.selected as f32,
+            aim as f32,
             MotionRole::StateChange,
         );
-        let outer_r = g.control_corner(height);
+        // Inside a surface that draws its shape the indicator stays painted:
+        // that surface may be glass already.
+        let held = crate::lens::knob(&self.id, speed, moving, self.appearance, window, cx);
+        // Without a track of its own the indicator follows the surface the
+        // control sits in, a capsule.
+        let outer_r = if self.appearance {
+            g.control_corner(height)
+        } else {
+            height / 2.0
+        };
         let pad = 2.0;
         let inner_r = (outer_r - pad).max(0.0);
         let (track, thumb, thumb_fg) = match language {
@@ -1137,6 +1184,9 @@ impl RenderOnce for SegmentedControl {
         let outlined = language == VisualLanguage::MaterialExpressive
             || language == VisualLanguage::Professional;
 
+        // Half the extra width a moving indicator takes, in points. Its own
+        // width is not known before layout, so the share is of its height.
+        let thumb_stretch = height * held.stretch;
         // Equal columns sized by the widest option, so the indicator, which
         // moves by whole columns, always lines up with its label.
         let segments = div()
@@ -1144,17 +1194,82 @@ impl RenderOnce for SegmentedControl {
             .size_full()
             .grid()
             .grid_cols(n as u16)
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .left(relative(pos / n as f32))
-                    .w(relative(1.0 / n as f32))
-                    .rounded(px(inner_r))
-                    .bg(thumb.hsla())
-                    .shadow(thumb_shadow),
-            )
+            .child({
+                // Between two insets, a negative margin grows the indicator
+                // outwards.
+                let place = |thumb: gpui_kit::Div| {
+                    thumb
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(relative(pos / n as f32))
+                        .right(relative(1.0 - (pos + 1.0) / n as f32))
+                        .my(px(-held.grow))
+                        .mx(px(-held.grow - thumb_stretch))
+                };
+                if held.glass {
+                    let (lift, on_select) = (held.lift(), on_select.clone());
+                    let control = held.bounds(cx);
+                    // Glass hides what is painted beneath it, so the labels
+                    // it covers are drawn again above it, in the same place.
+                    let labels = control.map(|control| {
+                        let width = control.size.width - px(pad * 2.0);
+                        div()
+                            .absolute()
+                            .top(px(held.grow))
+                            .left(px(held.grow + thumb_stretch) - width * (pos / n as f32))
+                            .w(width)
+                            .h(px(height - pad * 2.0))
+                            .grid()
+                            .grid_cols(n as u16)
+                            .children(self.options.iter().map(|(label, icon)| {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .gap(px(5.0))
+                                    .text_size(px(text_size))
+                                    .font_weight(weight(prism_tokens::Weight::MEDIUM))
+                                    .text_color(thumb_fg.hsla())
+                                    .when_some(*icon, |d, icon| {
+                                        d.child(
+                                            Icon::new(icon).size(text_size + 1.0).color(thumb_fg),
+                                        )
+                                    })
+                                    .child(crate::text::label(label.clone(), text_size))
+                            }))
+                    });
+                    place(div())
+                        .child(
+                            crate::lens::lens_surface(
+                                self.id.clone(),
+                                inner_r + held.grow,
+                                move |event, window, cx| {
+                                    lift(cx);
+                                    // The segment under the pointer.
+                                    let (Some(on_select), Some(control)) = (&on_select, control)
+                                    else {
+                                        return;
+                                    };
+                                    let share =
+                                        (event.position.x - control.origin.x) / control.size.width;
+                                    let ix = ((share * n as f32) as usize).min(n - 1);
+                                    on_select(ix, window, cx);
+                                },
+                            )
+                            .size_full()
+                            .overflow_hidden()
+                            .children(labels),
+                        )
+                        .into_any_element()
+                } else {
+                    place(div())
+                        .rounded(px(inner_r + held.grow))
+                        .bg(thumb.hsla())
+                        .shadow(thumb_shadow)
+                        .into_any_element()
+                }
+            })
             .children(
                 self.options
                     .into_iter()
@@ -1162,7 +1277,9 @@ impl RenderOnce for SegmentedControl {
                     .map(|(i, (label, icon))| {
                         let on_select = on_select.clone();
                         let is_sel = i == selected;
-                        let fg = if is_sel { thumb_fg } else { c.text_secondary };
+                        // The label follows the indicator, also while a press
+                        // holds it over another segment.
+                        let fg = if i == aim { thumb_fg } else { c.text_secondary };
                         // Named after the control, so a test or a screen
                         // reader can tell the segments of two controls apart.
                         let segment: ElementId = (control_id.clone(), i.to_string()).into();
@@ -1199,8 +1316,7 @@ impl RenderOnce for SegmentedControl {
                         focus_ring(tab, cx).into_any_element()
                     }),
             );
-        div()
-            .id(self.id)
+        held.track(div().id(self.id).relative())
             .role(gpui_kit::Role::RadioGroup)
             .flex_shrink_0()
             .h(px(height))

@@ -404,7 +404,15 @@ impl RenderOnce for SidebarItem {
             .gap(px(8.0))
             .rounded(px(radius))
             .text_color(if self.selected { sel_fg } else { c.text }.hsla())
-            .font_weight(FontWeight::MEDIUM)
+            // Liquid Glass marks the selection with weight too. The label
+            // fills the row, so a wider word moves nothing beside it.
+            .font_weight(
+                if self.selected && language == VisualLanguage::LiquidGlass {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                },
+            )
             .when(self.selected, |b| b.bg(sel_bg.hsla()))
             .when(!self.selected, |b| b.hover(|s| s.bg(c.hover_layer.hsla())))
             .cursor_pointer()
@@ -588,10 +596,32 @@ impl ParentElement for ToolbarGroup {
 }
 
 impl RenderOnce for ToolbarGroup {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let g = cx.prism().tokens().geometry;
         let h = g.toolbar_item();
         let glass = cx.prism().language() == VisualLanguage::LiquidGlass;
+        // Glass answers a press: the group grows a little and catches more
+        // light, then springs back. Reduce Motion keeps only the light.
+        let held = window.use_keyed_state((self.id.clone(), "held"), cx, |_, _| false);
+        let press = if glass {
+            crate::motion::animated_value(
+                window,
+                cx,
+                (self.id.clone(), "press"),
+                if *held.read(cx) { 1.0 } else { 0.0 },
+                prism_motion::MotionRole::Micro,
+            )
+            .clamp(0.0, 1.5)
+        } else {
+            0.0
+        };
+        let spatial = cx
+            .prism()
+            .transition(prism_motion::MotionRole::Micro)
+            .spatial;
+        let grow = if spatial { g.press_grow * press } else { 0.0 };
+        let h = h + grow * 2.0;
+        let light = cx.prism().colors().highlight;
         let surface = Surface::new(self.id, SurfaceRole::Toolbar).radius(h / 2.0);
         let surface = if glass && crate::shell::chrome().is_some() {
             // Over full-bleed content the group refracts what scrolls
@@ -606,13 +636,44 @@ impl RenderOnce for ToolbarGroup {
                 .material(Material::Solid)
                 .backing(cx.prism().colors().background)
         };
+        let set = |down: bool| {
+            let held = held.clone();
+            move |cx: &mut App| {
+                held.update(cx, |held, cx| {
+                    if *held != down {
+                        *held = down;
+                        cx.notify();
+                    }
+                });
+            }
+        };
+        let (press_down, release, release_out) = (set(true), set(false), set(false));
         surface
+            .relative()
             .flex()
             .items_center()
             .h(px(h))
-            .px(px(2.0))
+            // Growing outwards leaves its neighbours where they are.
+            .m(px(-grow))
+            // A medium control inside keeps the same distance to the group's
+            // edge on every side.
+            .px(px((g.toolbar_item() - g.control_md) / 2.0 + grow))
             .gap(px(2.0))
             .when(!glass, |s| s.bg(cx.prism().colors().control.hsla()))
+            .when(glass, |s| {
+                s.capture_any_mouse_down(move |_, _, cx| press_down(cx))
+                    .capture_any_mouse_up(move |_, _, cx| release(cx))
+                    .on_mouse_up_out(gpui_kit::MouseButton::Left, move |_, _, cx| release_out(cx))
+            })
+            .when(press > 0.0, |s| {
+                s.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(h / 2.0))
+                        .bg(light.with_alpha(light.a * press.min(1.0)).hsla()),
+                )
+            })
             .children(self.children)
     }
 }
