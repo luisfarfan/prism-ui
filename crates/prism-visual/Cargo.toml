@@ -47,3 +47,7 @@ harness = false
 [[test]]
 name = "focus"
 harness = false
+
+[[test]]
+name = "bleed"
+harness = false
