@@ -21,10 +21,10 @@ Real Liquid Glass on macOS through public APIs. No WebView, no HTML or CSS, no f
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.webp">
-  <img src="docs/assets/readme/hero-light.webp" alt="PRISM Gallery in the Liquid Glass language: a dashboard whose sidebar is native glass over the wallpaper" width="100%">
+  <img src="docs/assets/readme/hero-light.webp" alt="PRISM Gallery in the Liquid Glass language: Atlas, a library of places whose pictures pass beneath a glass sidebar and glass toolbar groups" width="100%">
 </picture>
 
-<sub>PRISM Gallery 0.3.1 on macOS 27. The sidebar is a native <code>NSGlassEffectView</code>. Every capture on this page is the real app.</sub>
+<sub>PRISM Gallery on macOS 27 with <code>gpui-fast</code>. The sidebar and the toolbar groups are native <code>NSGlassEffectView</code>s over the app's own content. Every still on this page is the real app, captured with <code>scripts/capture-gallery.sh</code>; the two animations and the overlay stills are from 0.3.1.</sub>
 
 </div>
 

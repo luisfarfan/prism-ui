@@ -38,5 +38,6 @@ Follow `AGENTS.md`. Steps:
    caches, no timers or polling; release native resources on drop without
    waiting for another element to render (ADR 0014, 0016).
    Performance-sensitive changes: compare with `scripts/lab.py`.
-10. **Evidence**: `scripts/capture-gallery.sh docs/evidence page:language:mode`
-    for visible changes.
+10. **Evidence**: `scripts/capture-gallery.sh <out-dir> page:language:mode`
+    captures the real Gallery by window (no page named: the review set, light
+    and dark). Look at the pictures; the suites cannot show glass.

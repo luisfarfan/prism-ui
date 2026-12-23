@@ -42,6 +42,13 @@ Open the matching page first: `cargo run --release -p prism-gallery -- --page ru
   facts, `List` for things to pick, `Table` for things to compare.
 - Separate with space first, then a step of surface, then a divider. A card
   inside a card is always wrong. A card around a single list usually is.
+- One page margin. Text and controls start where the toolbar's first item
+  starts and end where its last one ends, in every pane and every bar. A row
+  with a selection fill outdents by its own padding so its icon lands on the
+  margin.
+- In Liquid Glass, content that scrolls as one column passes beneath the
+  chrome (`AppShell::full_bleed_content`); related toolbar items share one
+  `ToolbarGroup`, search stands alone, and the one tinted action stands alone.
 
 **Hierarchy**
 - Three text levels carry it: primary, `Tone::Secondary`, `Tone::Tertiary`.
@@ -94,7 +101,10 @@ You have not seen the interface until you have looked at pixels.
 2. Run it, fix what it reports, then **open every capture** and judge it with
    [reference/review.md](reference/review.md).
 3. Run the real app. Captures cannot show native glass, focus traversal,
-   hover, resize or scroll. Use the keyboard only for one full task. Put a
+   hover, resize or scroll. In this repository
+   `scripts/capture-gallery.sh <out-dir>` photographs the real Gallery in
+   light and dark; put the pictures beside the system's own apps and write
+   down the three most visible differences each round. Use the keyboard only for one full task. Put a
    vivid wallpaper behind it. Drag the window to its minimum.
 4. Fix and repeat. Three rounds is normal; if the first looks finished, look
    at it next to the app you admire most.

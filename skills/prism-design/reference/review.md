@@ -30,6 +30,14 @@ is, what is wrong, why it matters to the person using it, and who owns it
 9. **States**: selection, focus, disabled, empty, loading and error are each
    distinguishable without colour alone.
 10. **Both modes**: light is designed, not inverted.
+11. **Glass** (the real app, never an offscreen capture): content really
+    deforms beneath the sidebar and toolbar, or is it only grey? No glass on
+    glass, none inside content. Text and icons over glass stay legible above
+    a very light and a very dark picture. Try a light, a dark and a colourful
+    wallpaper.
+12. **Measure, do not judge by eye**: crop the capture and compare the left
+    and right edges of the toolbar, the page and every bar in pixels. An edge
+    that is two points off reads as carelessness before it reads as a number.
 
 ## Severity
 - **Blocks**: a person cannot read, reach or understand something, or the
