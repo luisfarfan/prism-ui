@@ -30,6 +30,7 @@ pub mod overlays;
 pub mod probe;
 pub mod scroll;
 pub mod shell;
+pub mod slider;
 pub mod surface;
 pub mod text;
 pub mod theme;
@@ -61,6 +62,7 @@ pub use shell::{
     AppShell, SafeArea, SafeAreaView, ScrollEdge, StatusBar, drag_region, safe_area, sync_window,
     track_content_scroll, window_options,
 };
+pub use slider::Slider;
 pub use surface::{Surface, box_shadows};
 pub use text::{Text, TextRole, Tone, audited_text, code_spans};
 pub use theme::{ActivePrism, CustomLanguage, Prism, PrismSettings, ToHsla};

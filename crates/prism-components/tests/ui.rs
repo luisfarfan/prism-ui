@@ -10,8 +10,8 @@ use gpui_kit::{
 };
 use prism_components::{
     ActivePrism, AppShell, Button, Checkbox, Chip, Expand, IconName, List, ListRow, Meter, Mosaic,
-    Picker, Picture, PillNav, Prism, PrismSettings, Radio, SafeAreaView, SegmentedControl, Stat,
-    StatChart, Status, Surface, Switch, Table, TableColumn, Tabs, Text, Toolbar, confirm,
+    Picker, Picture, PillNav, Prism, PrismSettings, Radio, SafeAreaView, SegmentedControl, Slider,
+    Stat, StatChart, Status, Surface, Switch, Table, TableColumn, Tabs, Text, Toolbar, confirm,
     navigation::{Sidebar, SidebarItem, SidebarSection, page_slots},
 };
 use prism_materials::{Material, Placement, SurfaceRole};
@@ -981,4 +981,69 @@ fn a_picture_opens_into_a_view_that_fills_its_parent_and_goes_back(cx: &mut Test
             (None, 1)
         );
     }
+}
+
+struct Level {
+    level: Entity<prism_components::kit::SliderState>,
+    disabled: bool,
+}
+
+impl Render for Level {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(220.)).child(
+            Slider::new(&self.level)
+                .accessibility_label("Level")
+                .disabled(self.disabled),
+        )
+    }
+}
+
+fn level_window(
+    cx: &mut TestAppContext,
+    language: VisualLanguage,
+    disabled: bool,
+) -> (
+    WindowHandle<Root>,
+    Entity<prism_components::kit::SliderState>,
+) {
+    init(cx, language);
+    let (handle, view) = open(cx, size(px(400.), px(200.)), |_, cx| {
+        let level = cx.new(|_| prism_components::kit::SliderState::new().default_value(50.));
+        cx.new(|_| Level { level, disabled })
+    });
+    let level = view.read_with(cx, |view, _| view.level.clone());
+    (handle, level)
+}
+
+#[gpui_kit::test]
+fn slider_keeps_its_knob_inside_the_track_and_steps_with_keys(cx: &mut TestAppContext) {
+    for language in VisualLanguage::ALL {
+        let (handle, level) = level_window(cx, language, false);
+        let mut vcx = gpui_kit::VisualTestContext::from_window(handle.into(), cx);
+        vcx.update(|window, cx| window.render_frame(cx));
+        let knob = vcx.update(|_, cx| cx.prism().tokens().geometry.slider_knob_width);
+        // The value is mapped over the track less one knob: its ends are
+        // half a knob inside the slider's own.
+        let at = |share: f32| gpui_kit::point(px(knob / 2.0 + (220.0 - knob) * share), px(12.));
+        vcx.simulate_click(at(0.25), gpui_kit::Modifiers::default());
+        vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 25., "{language:?}"));
+        vcx.simulate_click(at(1.0), gpui_kit::Modifiers::default());
+        vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 100., "{language:?}"));
+        // The click focused it; keys step it.
+        vcx.simulate_keystrokes("left left home right");
+        vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 1., "{language:?}"));
+    }
+}
+
+#[gpui_kit::test]
+fn disabled_slider_takes_no_value(cx: &mut TestAppContext) {
+    let (handle, level) = level_window(cx, VisualLanguage::LiquidGlass, true);
+    let mut vcx = gpui_kit::VisualTestContext::from_window(handle.into(), cx);
+    vcx.update(|window, cx| window.render_frame(cx));
+    vcx.simulate_click(
+        gpui_kit::point(px(60.), px(12.)),
+        gpui_kit::Modifiers::default(),
+    );
+    vcx.simulate_keystrokes("right end");
+    vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 50.));
 }

@@ -3,7 +3,7 @@
 use prism_ui::gpui::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
-use prism_ui::kit::{DataTable, Input, ListItem, Select, Slider, Textarea, WindowExt as _, tree};
+use prism_ui::kit::{DataTable, Input, ListItem, Select, Textarea, WindowExt as _, tree};
 use prism_ui::prelude::*;
 
 use crate::app::Gallery;
@@ -231,10 +231,17 @@ Radio::new("daily", "Daily").checked(sel == 2).position(3, 4).on_select(|_, cx| 
             story(
                 "slider",
                 "Slider",
-                "GPUI Kit's slider (keyboard steps, accessible value), themed by PRISM.",
-                div().w(px(320.)).child(Slider::new(&g.volume)),
+                "Drawn by PRISM on GPUI Kit's slider behavior (dragging, keyboard steps, accessible value). In Liquid Glass a held knob turns into glass.",
+                stack(12.0)
+                    .w(px(320.))
+                    .child(Slider::new(&g.volume).accessibility_label("Volume"))
+                    .child(
+                        Slider::new(&g.volume)
+                            .accessibility_label("Volume, disabled")
+                            .disabled(true),
+                    ),
                 r#"let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(60.));
-Slider::new(&volume)"#,
+Slider::new(&volume).accessibility_label("Volume")"#,
                 cx,
             ),
         ],

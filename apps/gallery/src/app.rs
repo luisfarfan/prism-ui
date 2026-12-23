@@ -841,7 +841,7 @@ impl Gallery {
                 }),
             )
             .child(
-                Field::new("Text size", prism_ui::kit::Slider::new(&self.text_size))
+                Field::new("Text size", prism_ui::Slider::new(&self.text_size))
                     .description(format!("{} pt base", s.text_size)),
             )
             .child(

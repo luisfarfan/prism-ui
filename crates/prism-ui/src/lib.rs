@@ -66,6 +66,7 @@ pub mod prelude {
     pub use crate::components::navigation::*;
     pub use crate::components::overlays::*;
     pub use crate::components::shell::*;
+    pub use crate::components::slider::*;
     pub use crate::components::{
         ActivePrism, CustomLanguage, Icon, IconName, NativeOverlay, OverlayOptions, Prism,
         PrismSettings, Side, Surface, Symbol, Text, TextRole, ToHsla, Tone, audited_text,

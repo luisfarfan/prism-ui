@@ -41,8 +41,8 @@ keeps `Pill`; Professional and Minimal keep `Rounded`.
 side and catches more light (`highlight`), on the `Micro` transition, and
 springs back. The growth is outwards, so its neighbours do not move.
 
-**A held knob becomes a lens.** At rest the switch knob and the segmented
-indicator are painted, as before. Held, the knob grows by `knob_grow`, turns
+**A held knob becomes a lens.** At rest the switch knob, the segmented
+indicator and the slider knob are painted. Held, the knob grows by `knob_grow`, turns
 into native clear glass over its own track and stretches with its speed
 (`knob_stretch`, `knob_stretch_speed`); released, it travels, springs back
 and is painted again. A held segmented indicator travels to the segment
@@ -76,7 +76,11 @@ and reports the change. Labels the glass covers are drawn again above it.
   container needs several glass views in one surface. That is a change to
   the composition model and is left for a decision of its own.
 - The switch keeps its proportions; the system's is wider with a capsule
-  knob. The slider still comes from GPUI Kit (ADR 0008).
+  knob.
+- The slider is drawn by PRISM over `gpui-base`'s behaviour (ADR 0008,
+  amended): a 20 × 16 pt capsule knob in Liquid Glass, a 16 pt circle in the
+  other languages, and the knob stays inside the track's ends. The other
+  languages lose GPUI Kit's animated hover ring around the knob.
 
 ## Alternatives considered
 - **`effectIsInteractive` on toolbar buttons.** Rejected by spike A.

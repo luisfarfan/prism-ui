@@ -243,6 +243,12 @@ pub struct Geometry {
     pub knob_stretch: f32,
     /// Speed, in whole travels per second, at which the stretch is full.
     pub knob_stretch_speed: f32,
+    /// Thickness of a slider's track.
+    pub slider_track: f32,
+    /// Width of a slider's knob.
+    pub slider_knob_width: f32,
+    /// Height of a slider's knob.
+    pub slider_knob_height: f32,
 }
 
 impl Geometry {
@@ -282,6 +288,9 @@ impl Geometry {
                 knob_grow: 2.0,
                 knob_stretch: 0.35,
                 knob_stretch_speed: 6.0,
+                slider_track: 6.0,
+                slider_knob_width: 20.0,
+                slider_knob_height: 16.0,
             },
             VisualLanguage::MaterialExpressive => Self {
                 radius_xs: 6.0,
@@ -315,6 +324,9 @@ impl Geometry {
                 knob_grow: 0.0,
                 knob_stretch: 0.0,
                 knob_stretch_speed: 1.0,
+                slider_track: 6.0,
+                slider_knob_width: 16.0,
+                slider_knob_height: 16.0,
             },
             VisualLanguage::Professional => Self {
                 radius_xs: 2.0,
@@ -348,6 +360,9 @@ impl Geometry {
                 knob_grow: 0.0,
                 knob_stretch: 0.0,
                 knob_stretch_speed: 1.0,
+                slider_track: 6.0,
+                slider_knob_width: 16.0,
+                slider_knob_height: 16.0,
             },
             VisualLanguage::Minimal => Self {
                 radius_xs: 3.0,
@@ -381,6 +396,9 @@ impl Geometry {
                 knob_grow: 0.0,
                 knob_stretch: 0.0,
                 knob_stretch_speed: 1.0,
+                slider_track: 6.0,
+                slider_knob_width: 16.0,
+                slider_knob_height: 16.0,
             },
         }
     }

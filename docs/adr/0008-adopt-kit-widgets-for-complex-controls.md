@@ -14,3 +14,11 @@ and wraps a few in thin PRISM helpers (`CodeEditor`, `DiffView`, `confirm`,
 No duplicated text editing, virtualization or table logic. These widgets
 follow PRISM color, radius and font but keep GPUI Kit's composition; their
 per-language geometry is less distinct than PRISM-native controls.
+
+## Amendment · 2026-12-23
+The horizontal, single-value slider is drawn by PRISM (`prism_components::Slider`).
+Its behaviour is still GPUI Kit's: `SliderState`, pointer and touch dragging,
+keyboard steps and the accessibility node come from `gpui-base`. PRISM draws
+the track and the knob from tokens, keeps the knob inside the track's ends,
+and in Liquid Glass turns a held knob into the window's lens (ADR 0021).
+A range or a vertical slider is still `kit::Slider`.

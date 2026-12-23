@@ -242,6 +242,12 @@ fn ring<E: Styled + gpui_kit::InteractiveElement + ParentElement>(
     cx: &App,
 ) -> E {
     let el = crate::probe::control(el);
+    let bands = ring_bands(outside, cx);
+    el.focus_visible(move |s| s.shadow(bands))
+}
+
+/// The shadows that draw a focus ring, inside the element or around it.
+pub(crate) fn ring_bands(outside: bool, cx: &App) -> Vec<gpui_kit::BoxShadow> {
     let c = cx.prism().colors();
     let accent = c.focus_ring.with_alpha(1.0).hsla();
     let gap = c.background.hsla();
@@ -254,12 +260,11 @@ fn ring<E: Styled + gpui_kit::InteractiveElement + ParentElement>(
         inset: !outside,
     };
     // Later bands paint over earlier ones.
-    let bands = if outside {
+    if outside {
         vec![band(accent, width + px(1.5)), band(gap, px(1.5))]
     } else {
         vec![band(gap, width + px(1.)), band(accent, width)]
-    };
-    el.focus_visible(move |s| s.shadow(bands))
+    }
 }
 
 /// A push button.
