@@ -271,6 +271,7 @@ pub struct AppShell {
     inspector: Option<AnyElement>,
     status_bar: Option<AnyElement>,
     full_bleed: bool,
+    force_floating: bool,
     scroll_edge: ScrollEdge,
 }
 
@@ -283,6 +284,7 @@ impl AppShell {
             inspector: None,
             status_bar: None,
             full_bleed: false,
+            force_floating: false,
             scroll_edge: ScrollEdge::Automatic,
         }
     }
@@ -311,6 +313,16 @@ impl AppShell {
     pub fn full_bleed_content(mut self, el: impl IntoElement) -> Self {
         self.content = Some(el.into_any_element());
         self.full_bleed = true;
+        self
+    }
+    /// Lays full-bleed content out beneath floating chrome even where glass
+    /// cannot be composited over it, with the chrome drawn as fills.
+    ///
+    /// For layout audits: a headless renderer has no window composition, so
+    /// the full-bleed layout would otherwise never be exercised there. It
+    /// shows margins, the safe area and text; it does not show glass.
+    pub fn force_floating_chrome(mut self) -> Self {
+        self.force_floating = true;
         self
     }
     /// The scroll edge of full-bleed content (default
@@ -366,7 +378,7 @@ impl RenderOnce for AppShell {
             VisualLanguage::MaterialExpressive => c.surface,
             _ => c.background,
         };
-        let floats = self.full_bleed && chrome_floats(prism);
+        let floats = self.full_bleed && (self.force_floating || chrome_floats(prism));
         let root = div()
             .size_full()
             .flex()
@@ -691,7 +703,8 @@ impl RenderOnce for StatusBar {
             .gap(px(14.0))
             .h(px(height))
             .when(floating, |d| d.bg(c.background.hsla()).occlude())
-            .px(px(12.0))
+            // The page margin, so the bar's ends meet the toolbar's.
+            .px(px(cx.prism().tokens().spacing.xl))
             .border_t_1()
             .border_color(c.separator.hsla())
             .text_size(px(ty.size))

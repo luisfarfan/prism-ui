@@ -52,13 +52,11 @@ pub fn story(
     Section::new(title.to_string())
         .description(description.to_string())
         .child(
-            // An outline, so what it shows can rise from the page itself.
+            // No frame: a card in a story would be a box inside a box, and
+            // the preview keeps the page's left edge.
             div()
                 .id(SharedString::from(format!("story-{id}")))
-                .p(px(20.))
-                .rounded(px(cx.prism().tokens().geometry.card_radius))
-                .border_1()
-                .border_color(cx.prism().colors().border.hsla())
+                .py(px(cx.prism().tokens().spacing.sm))
                 .child(preview),
         )
         .child(code_block(code, cx))

@@ -154,7 +154,18 @@ impl Page {
 
     /// Whether the page's content passes beneath the sidebar and toolbar.
     pub const fn full_bleed(self) -> bool {
-        matches!(self, Page::Overview | Page::Dashboard | Page::Atlas)
+        // A page that scrolls as one column passes beneath the chrome. Split
+        // panes keep clear of it, and the Refraction Lab floats a toolbar of
+        // its own.
+        !matches!(
+            self,
+            Page::Launcher
+                | Page::Runs
+                | Page::Workspace
+                | Page::Secrets
+                | Page::Settings
+                | Page::Refraction
+        )
     }
 
     pub fn slug(self) -> String {

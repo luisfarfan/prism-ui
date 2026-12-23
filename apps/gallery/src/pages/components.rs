@@ -186,6 +186,7 @@ Radio::new("daily", "Daily").checked(sel == 2).position(3, 4).on_select(|_, cx| 
                 "Segmented control",
                 "A sliding indicator with the StateChange transition.",
                 stack(12.)
+                    .max_w(px(520.))
                     .child(
                         SegmentedControl::new("seg-1")
                             .options(["Day", "Week", "Month", "Year"])

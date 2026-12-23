@@ -453,6 +453,9 @@ impl RenderOnce for ActionBar {
                     .flex()
                     .items_center()
                     .min_w_0()
+                    // Plain context starts at the page margin, where the
+                    // labels of the borderless actions opposite end.
+                    .pl(px(space.xl - space.md))
                     .gap(px(space.sm))
                     .children(self.context),
             )
