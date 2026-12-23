@@ -356,6 +356,12 @@ impl Geometry {
         }
     }
 
+    /// Height of a toolbar item: a group of controls, or an action that
+    /// stands beside one.
+    pub fn toolbar_item(&self) -> f32 {
+        self.control_md + 4.0
+    }
+
     /// Effective corner radius of a control of `height`.
     pub fn control_corner(&self, height: f32) -> f32 {
         match self.control_shape {

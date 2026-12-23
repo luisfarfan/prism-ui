@@ -513,10 +513,8 @@ impl RenderOnce for Toolbar {
             .items_center()
             .gap(px(8.0))
             .h(px(h))
-            .pr(px(12.0))
-            // Controls have padding of their own; a bare title starts where
-            // the page's content does.
-            .pl(px(if has_leading { 12.0 } else { edge }))
+            // The first and last items line up with the page's content.
+            .px(px(edge))
             .when(self.reserve_window_controls, |d| {
                 d.pl(px(WINDOW_CONTROLS_WIDTH))
             })
@@ -592,7 +590,7 @@ impl ParentElement for ToolbarGroup {
 impl RenderOnce for ToolbarGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let g = cx.prism().tokens().geometry;
-        let h = g.control_md + 4.0;
+        let h = g.toolbar_item();
         let glass = cx.prism().language() == VisualLanguage::LiquidGlass;
         let surface = Surface::new(self.id, SurfaceRole::Toolbar).radius(h / 2.0);
         let surface = if glass && crate::shell::chrome().is_some() {

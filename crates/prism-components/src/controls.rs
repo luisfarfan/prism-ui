@@ -279,6 +279,7 @@ pub struct Button {
     loading: bool,
     selected: bool,
     full_width: bool,
+    toolbar_item: bool,
     tooltip_label: Option<SharedString>,
     tooltip: Option<SharedString>,
     shortcut: Option<SharedString>,
@@ -299,6 +300,7 @@ impl Button {
             loading: false,
             selected: false,
             full_width: false,
+            toolbar_item: false,
             tooltip_label: None,
             tooltip: None,
             shortcut: None,
@@ -365,6 +367,12 @@ impl Button {
         self.full_width = true;
         self
     }
+    /// As tall as a [`ToolbarGroup`](crate::ToolbarGroup), for an action that
+    /// stands beside one in a toolbar.
+    pub fn toolbar_item(mut self) -> Self {
+        self.toolbar_item = true;
+        self
+    }
     /// Help tag shown on hover. Say what the button does, not its label again.
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
@@ -405,7 +413,11 @@ impl RenderOnce for Button {
         let prism = cx.prism();
         let g = prism.tokens().geometry;
         let language = prism.language();
-        let height = self.size.height(cx);
+        let height = if self.toolbar_item {
+            g.toolbar_item()
+        } else {
+            self.size.height(cx)
+        };
         let text_size = self.size.text_size(cx);
         let mut p = paint(self.variant, cx);
         let colors = *prism.colors();
@@ -575,6 +587,10 @@ impl IconButton {
     }
     pub fn variant(self, variant: ButtonVariant) -> Self {
         Self(self.0.variant(variant))
+    }
+    /// See [`Button::toolbar_item`].
+    pub fn toolbar_item(self) -> Self {
+        Self(self.0.toolbar_item())
     }
     pub fn small(self) -> Self {
         self.size(ControlSize::Small)
@@ -1033,6 +1049,7 @@ pub struct SegmentedControl {
     selected: usize,
     size: ControlSize,
     full_width: bool,
+    appearance: bool,
     on_select: Option<OnValue<usize>>,
 }
 
@@ -1044,6 +1061,7 @@ impl SegmentedControl {
             selected: 0,
             size: ControlSize::Medium,
             full_width: false,
+            appearance: true,
             on_select: None,
         }
     }
@@ -1070,6 +1088,12 @@ impl SegmentedControl {
     }
     pub fn full_width(mut self) -> Self {
         self.full_width = true;
+        self
+    }
+    /// `false` drops the track, for a control inside a surface that already
+    /// draws its shape, such as a toolbar group.
+    pub fn appearance(mut self, appearance: bool) -> Self {
+        self.appearance = appearance;
         self
     }
     pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
@@ -1182,8 +1206,10 @@ impl RenderOnce for SegmentedControl {
             .h(px(height))
             .p(px(pad))
             .rounded(px(outer_r))
-            .bg(track.hsla())
-            .when(outlined, |d| d.border_1().border_color(c.border.hsla()))
+            .when(self.appearance, |d| {
+                d.bg(track.hsla())
+                    .when(outlined, |d| d.border_1().border_color(c.border.hsla()))
+            })
             .when(self.full_width, |d| d.w_full())
             .child(segments)
     }

@@ -552,7 +552,8 @@ pub fn toolbar(g: &Gallery, cx: &mut Context<Gallery>) -> Toolbar {
                         "Plan a Visit"
                     },
                 )
-                .primary(),
+                .primary()
+                .toolbar_item(),
             );
     }
     toolbar
@@ -560,6 +561,7 @@ pub fn toolbar(g: &Gallery, cx: &mut Context<Gallery>) -> Toolbar {
             ToolbarGroup::new("atlas-view-group").child(
                 SegmentedControl::new("atlas-view")
                     .size(ControlSize::Small)
+                    .appearance(false)
                     .options(["All", "Visited", "On Your List"])
                     .selected(g.atlas.view)
                     .on_select({
@@ -586,11 +588,13 @@ pub fn toolbar(g: &Gallery, cx: &mut Context<Gallery>) -> Toolbar {
         .trailing(if g.compact {
             IconButton::new("atlas-add", IconName::Plus, "Add Place")
                 .variant(ButtonVariant::Primary)
+                .toolbar_item()
                 .into_any_element()
         } else {
             Button::new("atlas-add", "Add Place")
                 .icon(IconName::Plus)
                 .primary()
+                .toolbar_item()
                 .into_any_element()
         })
 }
