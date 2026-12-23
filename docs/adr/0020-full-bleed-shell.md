@@ -1,6 +1,6 @@
 # 0020 — Content runs beneath floating chrome; the shell publishes a safe area
 
-**Status:** Proposed · 2026-12-23
+**Status:** Accepted · 2026-12-23
 
 ## Context
 `AppShell` docked its chrome: sidebar, toolbar and content each took their

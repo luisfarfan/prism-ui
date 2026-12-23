@@ -21,4 +21,4 @@
 | [0017](0017-lite-elements.md) | Stateless building blocks render as plain elements | Accepted |
 | [0018](0018-neutral-selection.md) | Selection is neutral; the accent means action, focus and on | Accepted |
 | [0019](0019-visual-quality-crate.md) | Visual checks are a crate that apps run as a test | Accepted |
-| [0020](0020-full-bleed-shell.md) | Content runs beneath floating chrome; the shell publishes a safe area | Proposed |
+| [0020](0020-full-bleed-shell.md) | Content runs beneath floating chrome; the shell publishes a safe area | Accepted |
