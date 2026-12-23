@@ -7,7 +7,7 @@ use gpui_kit::{KeyBinding, actions};
 use prism_ui::gpui::{
     Action as _, AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle,
     Focusable, InteractiveElement, IntoElement, ParentElement, Render, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, point, px,
 };
 use prism_ui::kit::{
     CommandGroup, CommandItem, DiffState, EditorState, InputState, SearchableVec, SelectState,
@@ -142,6 +142,11 @@ impl Page {
         }
     }
 
+    /// Whether the page's content passes beneath the sidebar and toolbar.
+    pub const fn full_bleed(self) -> bool {
+        matches!(self, Page::Overview | Page::Dashboard)
+    }
+
     pub fn slug(self) -> String {
         self.title()
             .to_lowercase()
@@ -197,6 +202,15 @@ pub struct Bench {
 /// Overlay to open at startup (`--demo-overlay`), for evidence capture.
 pub static DEMO_OVERLAY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// `--scroll <points>`: how far down the first page starts, for captures.
+pub static START_SCROLL: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+
+/// `--inspector`: the theme inspector starts open, for captures.
+pub static START_INSPECTOR: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
+/// `--collapsed`: the sidebar starts as an icon rail, for captures.
+pub static START_COLLAPSED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
 pub struct Gallery {
     pub page: Page,
     pub show_inspector: bool,
@@ -242,6 +256,8 @@ pub struct Gallery {
     pub overlay: Option<NativeOverlay>,
     pub last_menu_choice: Option<SharedString>,
     pub refraction_scroll: ScrollHandle,
+    /// The page rendered last, to start a new one at the top.
+    shown_page: Option<Page>,
     pub refraction_auto: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -265,6 +281,19 @@ impl Gallery {
 
     pub fn new(page: Page, bench: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::schedule_demo_overlay(window, cx);
+        if let Some(offset) = START_SCROLL.get().copied() {
+            // Once the page has been laid out, so the offset is in range.
+            cx.spawn_in(window, async move |g, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(400))
+                    .await;
+                let _ = g.update(cx, |_, cx| {
+                    crate::story::page_scroll().set_offset(point(px(0.), px(-offset)));
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
         let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(60.));
         let base_size = cx.prism().settings().text_size;
         let text_size = cx.new(|_| {
@@ -316,7 +345,7 @@ impl Gallery {
         })];
         Self {
             page,
-            show_inspector: false,
+            show_inspector: START_INSPECTOR.get().is_some(),
             focus: cx.focus_handle(),
             bench: bench.then(|| Bench {
                 started: crate::started(),
@@ -364,6 +393,7 @@ impl Gallery {
             overlay: None,
             last_menu_choice: None,
             refraction_scroll: ScrollHandle::new(),
+            shown_page: None,
             refraction_auto: false,
             _subscriptions: subs,
         }
@@ -477,15 +507,20 @@ impl Gallery {
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut sidebar = Sidebar::new("gallery-nav").width(228.).header(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(crate::brand::mark(20., cx))
-                .child(Text::headline("PRISM"))
-                .child(Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral)),
-        );
+        let mut sidebar = Sidebar::new("gallery-nav")
+            .width(228.)
+            .collapsed(START_COLLAPSED.get().is_some())
+            .header(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(crate::brand::mark(20., cx))
+                    .child(Text::headline("PRISM"))
+                    .child(
+                        Badge::new(concat!("v", env!("CARGO_PKG_VERSION"))).status(Status::Neutral),
+                    ),
+            );
         for (title, pages) in Page::SECTIONS {
             let mut section = if title == "Gallery" {
                 SidebarSection::untitled()
@@ -514,46 +549,58 @@ impl Gallery {
             .iter()
             .position(|l| *l == language)
             .unwrap_or(0);
+        // A full-bleed page carries its own title, so the toolbar holds only
+        // glass controls and the content shows through its scroll edge.
+        let title = (!self.page.full_bleed()).then(|| Text::headline(self.page.title()));
         Toolbar::new("gallery-toolbar")
-            .title(Text::headline(self.page.title()))
+            .when_some(title, |toolbar, title| toolbar.title(title))
             .trailing(
-                SegmentedControl::new("toolbar-language")
-                    .size(ControlSize::Small)
-                    .options(["Glass", "Material", "Professional", "Minimal"])
-                    .selected(lang_ix)
-                    .on_select(|ix, _, cx| {
-                        Prism::update(cx, |s| s.language = VisualLanguage::ALL[ix])
-                    }),
+                ToolbarGroup::new("toolbar-language-group").child(
+                    SegmentedControl::new("toolbar-language")
+                        .size(ControlSize::Small)
+                        .options(["Glass", "Material", "Professional", "Minimal"])
+                        .selected(lang_ix)
+                        .on_select(|ix, _, cx| {
+                            Prism::update(cx, |s| s.language = VisualLanguage::ALL[ix])
+                        }),
+                ),
             )
             .trailing(
-                IconButton::new(
-                    "toggle-appearance",
-                    if dark { IconName::Sun } else { IconName::Moon },
-                    if dark {
-                        "Use light appearance"
-                    } else {
-                        "Use dark appearance"
-                    },
-                )
-                .shortcut("⇧⌘L")
-                .on_click(|_, window, cx| {
-                    window.dispatch_action(ToggleAppearance.boxed_clone(), cx)
-                }),
-            )
-            .trailing(
-                IconButton::new("open-palette", IconName::Search, "Search")
-                    .shortcut("⌘K")
-                    .on_click(Self::click(cx, |g, window, cx| {
-                        g.open_palette(&OpenPalette, window, cx)
-                    })),
-            )
-            .trailing(
-                IconButton::new("toggle-inspector", IconName::PanelRight, "Theme inspector")
-                    .shortcut("⌘I")
-                    .selected(self.show_inspector)
-                    .on_click(Self::click(cx, |g, _, _| {
-                        g.show_inspector = !g.show_inspector
-                    })),
+                ToolbarGroup::new("toolbar-actions")
+                    .child(
+                        IconButton::new(
+                            "toggle-appearance",
+                            if dark { IconName::Sun } else { IconName::Moon },
+                            if dark {
+                                "Use light appearance"
+                            } else {
+                                "Use dark appearance"
+                            },
+                        )
+                        .shortcut("⇧⌘L")
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(ToggleAppearance.boxed_clone(), cx)
+                        }),
+                    )
+                    .child(
+                        IconButton::new("open-palette", IconName::Search, "Search")
+                            .shortcut("⌘K")
+                            .on_click(Self::click(cx, |g, window, cx| {
+                                g.open_palette(&OpenPalette, window, cx)
+                            })),
+                    )
+                    .child(
+                        IconButton::new(
+                            "toggle-inspector",
+                            IconName::PanelRight,
+                            "Theme inspector",
+                        )
+                        .shortcut("⌘I")
+                        .selected(self.show_inspector)
+                        .on_click(Self::click(cx, |g, _, _| {
+                            g.show_inspector = !g.show_inspector
+                        })),
+                    ),
             )
             .into_any_element()
     }
@@ -832,6 +879,14 @@ impl Focusable for Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tick_bench(window, cx);
+        // Every page starts at the top.
+        if self
+            .shown_page
+            .replace(self.page)
+            .is_some_and(|shown| shown != self.page)
+        {
+            crate::story::page_scroll().set_offset(point(px(0.), px(0.)));
+        }
         let body = pages::render(self, window, cx);
         let sidebar = self.sidebar(cx);
         let toolbar = self.toolbar(cx);
@@ -848,7 +903,18 @@ impl Render for Gallery {
                 AppShell::new()
                     .sidebar(sidebar)
                     .toolbar(toolbar)
-                    .content(div().flex_1().min_w_0().h_full().child(body))
+                    // Overview and Dashboard are designed to pass beneath the
+                    // chrome; the other pages keep clear of it.
+                    .full_bleed_content(if self.page.full_bleed() {
+                        div().flex_1().min_w_0().h_full().child(body)
+                    } else {
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(SafeAreaView::new(body))
+                    })
                     .when_some(inspector, |shell, i| shell.inspector(i)),
             )
     }

@@ -1,14 +1,27 @@
 //! Gallery page scaffolding, composed from PRISM components.
 
+use prism_ui::gpui::ScrollHandle;
 use prism_ui::gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     Styled, div, px,
 };
 use prism_ui::prelude::*;
 
+thread_local! {
+    static PAGE_SCROLL: ScrollHandle = ScrollHandle::new();
+}
+
+/// The scroll position of the page on screen. One handle for every page, so
+/// the Gallery can start a page scrolled (`--scroll`); the Gallery sets it
+/// back to the top when the page changes.
+pub fn page_scroll() -> ScrollHandle {
+    PAGE_SCROLL.with(Clone::clone)
+}
+
 /// A page of stories; scrolling starts at the top of every page.
 pub fn page(title: &str, subtitle: &str, children: Vec<AnyElement>) -> AnyElement {
     Page::new(SharedString::from(title.to_string()), title.to_string())
+        .track_scroll(&page_scroll())
         .description(subtitle.to_string())
         .max_width(1040.)
         .children(children)

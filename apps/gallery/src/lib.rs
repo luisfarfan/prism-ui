@@ -4,9 +4,11 @@
 //! prism-gallery [--page <slug>] [--language liquid-glass|material-expressive|professional|minimal]
 //!               [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench]
 //!               [--custom-language acme] [--demo-overlay popover|menu|palette|hud|tooltip]
+//!               [--scroll <points>] [--inspector] [--collapsed] [--size <width>x<height>]
 //! ```
 //!
-//! The last two exist to capture evidence without input automation.
+//! Everything from `--custom-language` on exists to capture evidence without
+//! input automation.
 //! ```text
 //! ```
 
@@ -37,6 +39,7 @@ struct Args {
     bench: bool,
     acme: bool,
     ambient: Option<prism_ui::tokens::Rgba>,
+    size: Option<prism_ui::gpui::Size<f32>>,
 }
 
 /// The ambient tints the Gallery offers, by slug.
@@ -56,6 +59,7 @@ fn parse_args() -> Args {
         bench: false,
         acme: false,
         ambient: None,
+        size: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -80,6 +84,25 @@ fn parse_args() -> Args {
             "--backdrop" => args.backdrop = true,
             "--bench" => args.bench = true,
             "--custom-language" => args.acme = it.next().as_deref() == Some("acme"),
+            "--scroll" => {
+                if let Some(offset) = it.next().and_then(|s| s.parse().ok()) {
+                    let _ = app::START_SCROLL.set(offset);
+                }
+            }
+            "--inspector" => {
+                let _ = app::START_INSPECTOR.set(());
+            }
+            "--collapsed" => {
+                let _ = app::START_COLLAPSED.set(());
+            }
+            "--size" => {
+                if let Some((w, h)) = it.next().and_then(|s| {
+                    let (w, h) = s.split_once('x')?;
+                    Some((w.parse().ok()?, h.parse().ok()?))
+                }) {
+                    args.size = Some(size(w, h));
+                }
+            }
             "--demo-overlay" => {
                 if let Some(kind) = it.next() {
                     let _ = app::DEMO_OVERLAY.set(kind);
@@ -87,7 +110,7 @@ fn parse_args() -> Args {
             }
             "--help" | "-h" => {
                 println!(
-                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>]"
+                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>] [--scroll <points>] [--inspector] [--collapsed] [--size <width>x<height>]"
                 );
                 println!(
                     "pages: {}",
@@ -114,6 +137,7 @@ pub fn run() {
     }
     settings.ambient = args.ambient;
     let (page, bench, with_backdrop, acme) = (args.page, args.bench, args.backdrop, args.acme);
+    let window_size = args.size.unwrap_or(size(1320., 860.));
     // The Diagnostics page lists every surface, GPUI fills included.
     prism_ui::diagnostics::set_detailed(true);
     prism_ui::run(settings, move |cx| {
@@ -124,7 +148,7 @@ pub fn run() {
         if with_backdrop {
             backdrop::open(cx);
         }
-        prism_ui::open_window("PRISM Gallery", size(1320., 860.), cx, move |window, cx| {
+        prism_ui::open_window("PRISM Gallery", window_size, cx, move |window, cx| {
             cx.new(|cx| app::Gallery::new(page, bench, window, cx))
         });
         cx.activate(true);
