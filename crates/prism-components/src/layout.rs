@@ -28,6 +28,7 @@ pub struct Page {
     actions: Vec<AnyElement>,
     max_width: f32,
     scroll: Option<ScrollHandle>,
+    hero: Option<AnyElement>,
     children: Vec<AnyElement>,
 }
 
@@ -47,6 +48,7 @@ impl Page {
             actions: vec![],
             max_width: 1120.0,
             scroll: None,
+            hero: None,
             children: vec![],
         }
     }
@@ -63,6 +65,14 @@ impl Page {
     /// Forms and settings read best at 640 to 720.
     pub fn max_width(mut self, width: f32) -> Self {
         self.max_width = width;
+        self
+    }
+    /// A picture across the top of the page, from edge to edge: it is not
+    /// kept inside the page's margins or its width and, in a full-bleed
+    /// shell, it runs beneath the sidebar and the toolbar. It scrolls with
+    /// the page. Give it a height ([`Picture::full_bleed`](crate::Picture)).
+    pub fn hero(mut self, hero: impl IntoElement) -> Self {
+        self.hero = Some(hero.into_any_element());
         self
     }
     /// Uses the application's scroll handle, to restore or drive scrolling.
@@ -137,6 +147,12 @@ impl RenderOnce for Page {
         // clear of the chrome and scrolls beneath it.
         let area = crate::shell::claim_safe_area();
         crate::shell::track_content_scroll(&scroll);
+        // A hero takes the top of the page, chrome included.
+        let top = if self.hero.is_some() {
+            space.xl
+        } else {
+            space.md + area.top
+        };
         crate::scroll_scope(
             &scroll,
             div()
@@ -145,11 +161,16 @@ impl RenderOnce for Page {
                 .min_w_0()
                 .overflow_y_scroll()
                 .track_scroll(&scroll)
-                .pl(px(space.xl + area.left))
-                .pr(px(space.xl + area.right))
-                .pt(px(space.md + area.top))
-                .pb(px(space.xxl + area.bottom))
-                .child(column),
+                .children(self.hero)
+                .child(
+                    div()
+                        .w_full()
+                        .pl(px(space.xl + area.left))
+                        .pr(px(space.xl + area.right))
+                        .pt(px(top))
+                        .pb(px(space.xxl + area.bottom))
+                        .child(column),
+                ),
         )
     }
 }

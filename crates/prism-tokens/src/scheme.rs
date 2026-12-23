@@ -37,6 +37,11 @@ pub struct SemanticColors {
     pub overlay: Rgba,
     /// Scrim behind modal dialogs.
     pub scrim: Rgba,
+    /// Darkest point of the shade under text laid over a picture. The same
+    /// in every mode: a picture does not follow the appearance.
+    pub media_scrim: Rgba,
+    /// Text and icons over a picture, on `media_scrim`.
+    pub on_media: Rgba,
     pub border: Rgba,
     pub border_strong: Rgba,
     pub separator: Rgba,
@@ -331,6 +336,8 @@ impl SemanticColors {
             sidebar,
             overlay,
             scrim: Rgba::BLACK.with_alpha(if dark { 0.5 } else { 0.28 }),
+            media_scrim: Rgba::BLACK.with_alpha(0.6),
+            on_media: Rgba::WHITE,
             border,
             border_strong,
             separator,

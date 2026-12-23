@@ -58,6 +58,7 @@ pub mod prelude {
     pub use crate::components::engineering::*;
     pub use crate::components::forms::*;
     pub use crate::components::layout::*;
+    pub use crate::components::media::*;
     pub use crate::components::motion::{
         Animated, CubicBezier, Edge, MotionRole, MotionScheme, Spring, Transition, animated_value,
         appear, appear_with,

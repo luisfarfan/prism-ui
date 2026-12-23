@@ -21,6 +21,7 @@ pub mod forms;
 pub mod icon;
 pub mod kit;
 pub mod layout;
+pub mod media;
 pub mod motion;
 pub mod navigation;
 pub mod overlay_host;
@@ -47,6 +48,7 @@ pub use engineering::{
 pub use forms::{MenuButton, Picker, SettingsGroup, SettingsRow, control_sized, more_menu, select};
 pub use icon::{Icon, IconName, Symbol};
 pub use layout::{ActionBar, Grid, Page, PropertyList, Section};
+pub use media::{Expand, Mosaic, Picture, mosaic_layout};
 pub use navigation::{
     Breadcrumbs, Pagination, PillNav, Sidebar, SidebarItem, SidebarSection, Tabs, Toolbar,
     ToolbarGroup,

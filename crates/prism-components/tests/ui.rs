@@ -9,9 +9,9 @@ use gpui_kit::{
     Window, WindowHandle, base::Root, div, prelude::*, px, size,
 };
 use prism_components::{
-    ActivePrism, AppShell, Button, Checkbox, Chip, IconName, List, ListRow, Meter, Picker, PillNav,
-    Prism, PrismSettings, Radio, SafeAreaView, SegmentedControl, Stat, StatChart, Status, Surface,
-    Switch, Table, TableColumn, Tabs, Text, Toolbar, confirm,
+    ActivePrism, AppShell, Button, Checkbox, Chip, Expand, IconName, List, ListRow, Meter, Mosaic,
+    Picker, Picture, PillNav, Prism, PrismSettings, Radio, SafeAreaView, SegmentedControl, Stat,
+    StatChart, Status, Surface, Switch, Table, TableColumn, Tabs, Text, Toolbar, confirm,
     navigation::{Sidebar, SidebarItem, SidebarSection, page_slots},
 };
 use prism_materials::{Material, Placement, SurfaceRole};
@@ -844,5 +844,141 @@ fn full_bleed_content_runs_beneath_floating_chrome(cx: &mut TestAppContext) {
             assert!(safe.origin.x >= sidebar.right(), "{language:?}");
         })
         .unwrap();
+    }
+}
+
+/// A 2 × 2 picture, decoded the way an application's would be.
+fn tiny_image(cx: &App) -> std::sync::Arc<gpui_kit::RenderImage> {
+    let mut file = b"BM".to_vec();
+    file.extend_from_slice(&70u32.to_le_bytes());
+    file.extend_from_slice(&[0; 4]);
+    file.extend_from_slice(&54u32.to_le_bytes());
+    file.extend_from_slice(&40u32.to_le_bytes());
+    file.extend_from_slice(&2i32.to_le_bytes());
+    file.extend_from_slice(&2i32.to_le_bytes());
+    file.extend_from_slice(&1u16.to_le_bytes());
+    file.extend_from_slice(&24u16.to_le_bytes());
+    file.extend_from_slice(&[0; 24]);
+    file.extend_from_slice(&[128; 16]);
+    gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Bmp, file)
+        .to_image_data(cx.svg_renderer())
+        .expect("a valid bitmap")
+}
+
+/// A mosaic whose first picture opens into a view over it.
+#[derive(Default)]
+struct Album {
+    /// Where the open picture grew from, and whether it is still open.
+    open: Option<(gpui_kit::Bounds<Pixels>, bool)>,
+    closed: usize,
+}
+
+impl Render for Album {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let image = tiny_image(cx);
+        let this = cx.entity().downgrade();
+        let (opened, closed) = (this.clone(), this);
+        let open = self.open.map(|(from, open)| {
+            let image = image.clone();
+            Expand::new("detail", from, open, move |_, _, _| {
+                Picture::new("large", image, "The lake, large")
+                    .on_open(|_, _, _| {})
+                    .size_full()
+                    .into_any_element()
+            })
+            .on_closed(move |_, cx| {
+                let _ = closed.update(cx, |album, cx| {
+                    album.open = None;
+                    album.closed += 1;
+                    cx.notify();
+                });
+            })
+        });
+        div()
+            .relative()
+            .size_full()
+            .child(
+                Mosaic::new("album", 100.0)
+                    .gap(0.0)
+                    .tile_spanning(
+                        2,
+                        2,
+                        Picture::new("lake", image.clone(), "A lake at dawn")
+                            .title("Bled")
+                            .on_open(move |from, _, cx| {
+                                let _ = opened.update(cx, |album, cx| {
+                                    album.open = Some((from, true));
+                                    cx.notify();
+                                });
+                            })
+                            .size_full(),
+                    )
+                    .tile(Picture::new("dunes", image, "Dunes at noon").size_full()),
+            )
+            .children(open)
+    }
+}
+
+fn frames(cx: &mut TestAppContext, handle: WindowHandle<Root>, count: usize) {
+    for _ in 0..count {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+            .unwrap();
+    }
+}
+
+#[gpui_kit::test]
+fn a_picture_opens_into_a_view_that_fills_its_parent_and_goes_back(cx: &mut TestAppContext) {
+    for reduce_motion in [false, true] {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            Prism::init(
+                PrismSettings {
+                    reduce_motion: Some(reduce_motion),
+                    ..PrismSettings::default().language(VisualLanguage::LiquidGlass)
+                },
+                cx,
+            );
+        });
+        let window_size = size(px(600.), px(400.));
+        let (handle, view) = open(cx, window_size, |_, cx| cx.new(|_| Album::default()));
+        frames(cx, handle, 2);
+        let tile = cx
+            .update_window(handle.into(), |_, window, cx| {
+                let lake = window.find("lake");
+                // A picture that opens is a named button.
+                assert_eq!(lake.role(), Some(Role::Button));
+                assert_eq!(lake.label(), Some("A lake at dawn"));
+                let tile = lake.bounds();
+                // Two of the six columns that fit, and two rows of 3:4 cells.
+                assert_eq!(tile.size.width, px(200.));
+                assert_eq!(tile.size.height, px(150.));
+                window.click("lake", cx);
+                tile
+            })
+            .unwrap();
+        assert_eq!(
+            view.read_with(cx, |album, _| album.open),
+            Some((tile, true)),
+            "the picture reports where it is"
+        );
+        // Long enough for any language's spring to settle.
+        frames(cx, handle, 60);
+        cx.update_window(handle.into(), |_, window, cx| {
+            let large = window.find("large").bounds();
+            assert_eq!(large.origin, gpui_kit::point(px(0.), px(0.)));
+            assert_eq!(large.size, window_size, "reduce motion: {reduce_motion}");
+            let _ = cx;
+        })
+        .unwrap();
+        view.update(cx, |album, cx| {
+            album.open = album.open.map(|(from, _)| (from, false));
+            cx.notify();
+        });
+        frames(cx, handle, 60);
+        assert_eq!(
+            view.read_with(cx, |album, _| (album.open, album.closed)),
+            (None, 1)
+        );
     }
 }
