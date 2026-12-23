@@ -107,6 +107,8 @@ Behavior, editing and accessibility come from GPUI Kit. PRISM brings the look, t
 cargo run --release -p prism-gallery
 ```
 
+The Gallery runs on `gpui-fast`, so content passes beneath its glass. For the published GPUI, add `--no-default-features --features gpui-pre`.
+
 <kbd>⌘K</kbd> opens the palette, <kbd>⌘L</kbd> changes the language and <kbd>⌘I</kbd> opens the theme inspector.
 
 ## Quick start

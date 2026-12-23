@@ -36,11 +36,19 @@ every application that uses it.
 ## Gates (run before proposing a change)
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+# Name one backend for every crate; run both lines again with gpui-fast.
+B=gpui-pre
+F="prism-gallery/$B,prism-lab/$B,prism-ui/$B,prism-components/$B,prism-materials/$B,prism-platform/$B"
+cargo clippy --workspace --all-targets --no-default-features --features "$F" -- -D warnings
+cargo test --workspace --no-default-features --features "$F"
 cargo test -p prism-components --test native_lifecycle   # macOS desktop session
 cargo run --release -p prism-gallery -- --bench          # frame timings
 ```
+The library crates default to `gpui-pre`; the Gallery defaults to `gpui-fast`,
+the backend that composites content beneath glass. A workspace command with
+default features therefore enables both, and GPUI Kit then builds `gpui-fast`
+alone: it tests nothing on `gpui-pre`. Run the Gallery on `gpui-pre` with
+`cargo run --release -p prism-gallery --no-default-features --features gpui-pre`.
 Visual changes: open the captures in `target/prism-visual/` (components,
 patterns, overlays, focus and every Gallery page, with a `report.json` per
 suite; `docs/guides/visual-quality.md`). Review `*-diff.png`, then

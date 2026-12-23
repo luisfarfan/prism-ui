@@ -47,11 +47,7 @@ BIN="${PRISM_GALLERY_BIN:-}"
 if [[ -z "$BIN" ]]; then
   # A target directory per backend, so switching does not rebuild the world.
   TARGET="$ROOT/target/capture-$BACKEND"
-  if [[ "$BACKEND" == "fast" ]]; then
-    FEATURES=(--no-default-features --features gpui-fast)
-  else
-    FEATURES=()
-  fi
+  FEATURES=(--no-default-features --features "gpui-$BACKEND")
   (cd "$ROOT" && CARGO_TARGET_DIR="$TARGET" cargo build --release -p prism-gallery "${FEATURES[@]}")
   BIN="$TARGET/release/prism-gallery"
 fi

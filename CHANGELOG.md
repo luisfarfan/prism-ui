@@ -30,6 +30,8 @@ break the API.
   floating chrome and of the knob lens.
 
 ### Changed
+- The Gallery defaults to `gpui-fast`; the library crates stay on `gpui-pre`.
+  Workspace gates now name one backend for every crate (AGENTS.md, CI).
 - Liquid Glass controls are shaped by size: a rounded rectangle up to the
   medium height, a capsule from the large one, and a circle for an icon
   alone. Toolbar items are 36 pt tall (ADR 0021). The other languages keep

@@ -28,8 +28,9 @@ Follow `AGENTS.md`. Steps:
    (and `tests/focus.rs` if it takes focus); inspect
    `target/prism-visual/` diffs, then `PRISM_UPDATE_GOLDENS=1`.
 9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace` for
-   **both backends** (default, and `--no-default-features --features` with
-   every crate's `gpui-fast`, `CARGO_TARGET_DIR=target/fast`); on macOS also
+   **both backends**, each named for every crate (`--no-default-features
+   --features` with every crate's `gpui-pre`, then `gpui-fast`; the exact
+   lines are in AGENTS.md; never workspace defaults, which enable both); on macOS also
    `--test native_lifecycle` and `--test native_stress` if you touched
    surfaces/materials. Native
    failures go through `diagnostics::report_native_error`, never `.ok()`.

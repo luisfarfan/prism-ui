@@ -12,7 +12,11 @@ name = "prism-gallery"
 path = "src/main.rs"
 
 [features]
-default = ["gpui-pre"]
+# The Gallery shows content beneath native glass, which needs gpui-fast; the
+# library crates keep gpui-pre as their default. Workspace-wide commands must
+# name one backend for every crate (AGENTS.md): with defaults they would
+# enable both and GPUI Kit would build gpui-fast alone.
+default = ["gpui-fast"]
 gpui-pre = ["gpui-kit/gpui-pre", "prism-ui/gpui-pre", "prism-visual/gpui-pre"]
 gpui-fast = ["gpui-kit/gpui-fast", "prism-ui/gpui-fast", "prism-visual/gpui-fast"]
 
