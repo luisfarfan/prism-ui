@@ -4,7 +4,8 @@
 //! prism-gallery [--page <slug>] [--language liquid-glass|material-expressive|professional|minimal]
 //!               [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench]
 //!               [--custom-language acme] [--demo-overlay popover|menu|palette|hud|tooltip]
-//!               [--scroll <points>] [--inspector] [--collapsed] [--size <width>x<height>]
+//!               [--scroll <points>] [--open <place>] [--inspector] [--collapsed]
+//!               [--size <width>x<height>]
 //! ```
 //!
 //! Everything from `--custom-language` on exists to capture evidence without
@@ -89,6 +90,11 @@ fn parse_args() -> Args {
                     let _ = app::START_SCROLL.set(offset);
                 }
             }
+            "--open" => {
+                if let Some(place) = it.next().and_then(|s| s.parse().ok()) {
+                    let _ = app::START_OPEN.set(place);
+                }
+            }
             "--inspector" => {
                 let _ = app::START_INSPECTOR.set(());
             }
@@ -110,7 +116,7 @@ fn parse_args() -> Args {
             }
             "--help" | "-h" => {
                 println!(
-                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>] [--scroll <points>] [--inspector] [--collapsed] [--size <width>x<height>]"
+                    "prism-gallery [--page <slug>] [--language <slug>] [--mode system|light|dark] [--ambient ember|night|wine|moss] [--backdrop] [--bench] [--custom-language acme] [--demo-overlay <kind>] [--scroll <points>] [--open <place>] [--inspector] [--collapsed] [--size <width>x<height>]"
                 );
                 println!(
                     "pages: {}",

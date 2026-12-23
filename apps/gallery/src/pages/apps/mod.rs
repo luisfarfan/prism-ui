@@ -1,6 +1,8 @@
 //! Complete applications composed only from PRISM components: how a product
 //! screen should look, behave and respond to the keyboard.
 
+mod atlas;
+mod atlas_art;
 mod dashboard;
 mod launcher;
 mod runs;
@@ -8,6 +10,9 @@ mod secrets;
 mod settings;
 mod workspace;
 
+pub use atlas::{
+    AtlasState, atlas, sample as atlas_sample, sidebar as atlas_sidebar, toolbar as atlas_toolbar,
+};
 pub use dashboard::dashboard;
 pub use launcher::{LauncherState, launcher};
 pub use runs::{RunsState, runs};

@@ -20,7 +20,13 @@ use crate::pages::{self, LauncherState, RunsState};
 
 actions!(
     prism_gallery,
-    [OpenPalette, ToggleInspector, NextLanguage, ToggleAppearance]
+    [
+        OpenPalette,
+        ToggleInspector,
+        NextLanguage,
+        ToggleAppearance,
+        GoBack
+    ]
 );
 
 pub fn bind_keys(cx: &mut App) {
@@ -30,6 +36,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-i", ToggleInspector, None),
         KeyBinding::new("cmd-l", NextLanguage, None),
         KeyBinding::new("cmd-shift-l", ToggleAppearance, None),
+        KeyBinding::new("escape", GoBack, Some("PrismGallery")),
     ]);
 }
 
@@ -54,6 +61,7 @@ pub enum Page {
     Data,
     Developer,
     Patterns,
+    Atlas,
     Launcher,
     Dashboard,
     Runs,
@@ -70,6 +78,7 @@ impl Page {
         (
             "Applications",
             &[
+                Page::Atlas,
                 Page::Launcher,
                 Page::Dashboard,
                 Page::Runs,
@@ -133,6 +142,7 @@ impl Page {
             Page::Data => "Data",
             Page::Developer => "Developer Tools",
             Page::Patterns => "Layout & Lists",
+            Page::Atlas => "Atlas",
             Page::Launcher => "Launcher",
             Page::Runs => "Runs",
             Page::Dashboard => "Dashboard",
@@ -144,7 +154,7 @@ impl Page {
 
     /// Whether the page's content passes beneath the sidebar and toolbar.
     pub const fn full_bleed(self) -> bool {
-        matches!(self, Page::Overview | Page::Dashboard)
+        matches!(self, Page::Overview | Page::Dashboard | Page::Atlas)
     }
 
     pub fn slug(self) -> String {
@@ -179,6 +189,7 @@ impl Page {
             Page::Data => IconName::Table,
             Page::Developer => IconName::SquareTerminal,
             Page::Patterns => IconName::LayoutList,
+            Page::Atlas => IconName::Earth,
             Page::Launcher => IconName::Command,
             Page::Runs => IconName::Activity,
             Page::Dashboard => IconName::ChartColumn,
@@ -204,6 +215,9 @@ pub static DEMO_OVERLAY: std::sync::OnceLock<String> = std::sync::OnceLock::new(
 
 /// `--scroll <points>`: how far down the first page starts, for captures.
 pub static START_SCROLL: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+
+/// `--open <n>`: Atlas starts with its n-th place open, for captures.
+pub static START_OPEN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 
 /// `--inspector`: the theme inspector starts open, for captures.
 pub static START_INSPECTOR: std::sync::OnceLock<()> = std::sync::OnceLock::new();
@@ -251,8 +265,14 @@ pub struct Gallery {
     pub settings_tab: usize,
     pub range: usize,
     pub launcher: LauncherState,
+    pub atlas: crate::pages::AtlasState,
     pub runs: RunsState,
     pub workspace_tab: usize,
+    /// The window is too narrow for a toolbar with every label.
+    pub compact: bool,
+    /// The picture story: where the open picture grew from, and whether it
+    /// is closing.
+    pub picture_open: Option<(prism_ui::gpui::Bounds<prism_ui::gpui::Pixels>, bool)>,
     pub overlay: Option<NativeOverlay>,
     pub last_menu_choice: Option<SharedString>,
     pub refraction_scroll: ScrollHandle,
@@ -388,8 +408,17 @@ impl Gallery {
             settings_tab: 0,
             range: 1,
             launcher: LauncherState::new(window, cx),
+            atlas: {
+                let mut atlas = crate::pages::AtlasState::new(window, cx);
+                if let Some(place) = START_OPEN.get() {
+                    atlas.open_place(*place, window);
+                }
+                atlas
+            },
             runs: RunsState::default(),
             workspace_tab: 0,
+            compact: false,
+            picture_open: None,
             overlay: None,
             last_menu_choice: None,
             refraction_scroll: ScrollHandle::new(),
@@ -482,6 +511,15 @@ impl Gallery {
         });
     }
 
+    /// Esc leaves the place that is open in Atlas.
+    fn go_back(&mut self, _: &GoBack, _: &mut Window, cx: &mut Context<Self>) {
+        if self.page == Page::Atlas && self.atlas.close() {
+            cx.notify();
+        } else {
+            cx.propagate();
+        }
+    }
+
     fn toggle_inspector(&mut self, _: &ToggleInspector, _: &mut Window, cx: &mut Context<Self>) {
         self.show_inspector = !self.show_inspector;
         cx.notify();
@@ -507,6 +545,12 @@ impl Gallery {
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
+        // Atlas is a whole application: it brings its own navigation.
+        if self.page == Page::Atlas {
+            return crate::pages::atlas_sidebar(self, cx)
+                .collapsed(START_COLLAPSED.get().is_some())
+                .into_any_element();
+        }
         let mut sidebar = Sidebar::new("gallery-nav")
             .width(228.)
             .collapsed(START_COLLAPSED.get().is_some())
@@ -544,6 +588,9 @@ impl Gallery {
     }
 
     fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.page == Page::Atlas {
+            return crate::pages::atlas_toolbar(self, cx).into_any_element();
+        }
         let (language, dark) = (cx.prism().language(), cx.prism().is_dark());
         let lang_ix = VisualLanguage::ALL
             .iter()
@@ -887,6 +934,7 @@ impl Render for Gallery {
         {
             crate::story::page_scroll().set_offset(point(px(0.), px(0.)));
         }
+        self.compact = window.viewport_size().width < px(900.);
         let body = pages::render(self, window, cx);
         let sidebar = self.sidebar(cx);
         let toolbar = self.toolbar(cx);
@@ -899,10 +947,16 @@ impl Render for Gallery {
             .on_action(cx.listener(Self::toggle_inspector))
             .on_action(cx.listener(Self::next_language))
             .on_action(cx.listener(Self::toggle_appearance))
+            .on_action(cx.listener(Self::go_back))
             .child(
                 AppShell::new()
                     .sidebar(sidebar)
                     .toolbar(toolbar)
+                    // An open place is one picture: nothing scrolls beneath
+                    // the toolbar, whatever the library behind it did.
+                    .when(self.page == Page::Atlas && self.atlas.is_open(), |shell| {
+                        shell.scroll_edge(ScrollEdge::None)
+                    })
                     // Overview and Dashboard are designed to pass beneath the
                     // chrome; the other pages keep clear of it.
                     .full_bleed_content(if self.page.full_bleed() {
