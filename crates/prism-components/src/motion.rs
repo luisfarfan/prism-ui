@@ -70,6 +70,28 @@ where
         .into_any_element()
 }
 
+/// Like [`animated_value`], with the value's speed in units per second and
+/// whether it is still moving.
+pub fn animated_motion(
+    window: &mut gpui_kit::Window,
+    cx: &mut App,
+    key: impl Into<ElementId>,
+    target: f32,
+    role: MotionRole,
+) -> (f32, f32, bool) {
+    let transition = cx.prism().transition(role);
+    let state = window.use_keyed_state(key, cx, move |_, _| Animated::new(target));
+    let now = std::time::Instant::now();
+    let (value, velocity, settled) = state.update(cx, |a, _| {
+        a.animate_to(target, transition, now);
+        (a.value(now), a.velocity(now), a.is_settled(now))
+    });
+    if !settled {
+        window.request_animation_frame();
+    }
+    (value, velocity, !settled)
+}
+
 /// A retargetable animated scalar kept in element state.
 ///
 /// Returns the current value for `target`, animating with the role's

@@ -138,6 +138,26 @@ Gallery (gpui-fast) was in the background switched the glass card to
 glass. The detection code is shared by both backends; the live toggle was
 recorded on gpui-fast only.
 
+## New in 0.5
+- **Full-bleed content needs window composition.** Content passes beneath a
+  glass sidebar and toolbar only on macOS 26+ with `gpui-fast`. On `gpui-pre`,
+  Windows, Linux, older macOS, under Reduce Transparency and with the
+  Performance policy the shell docks.
+- **Neighbouring toolbar groups do not merge.** Each PRISM material is its
+  own composition surface; `NSGlassEffectContainerView` needs several glass
+  views in one (ADR 0021).
+- **A press on glass is PRISM's, not the system's.** `effectIsInteractive`
+  reacts only when AppKit delivers the click to the glass view, which takes
+  hover and focus from GPUI. Toolbar groups and knobs respond with PRISM's
+  springs instead, and the knob lens is created on press and released at
+  rest, not kept and moved.
+- **Glass is verified by eye.** The visual suites render offscreen with
+  fills. `bleed` audits the full-bleed layout, not glass;
+  `scripts/capture-gallery.sh` captures the real app for the comparison with
+  the system's.
+- **The PRISM slider is horizontal and single-valued.** Ranges and vertical
+  sliders are GPUI Kit's `kit::Slider`, without the lens.
+
 ## New in 0.3
 - **A surface that cannot be removed stays counted.** If removing a
   composition surface fails, it remains in

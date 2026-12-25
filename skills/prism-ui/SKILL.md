@@ -17,11 +17,17 @@ description: Build or modify a Rust GPUI desktop app's UI with the PRISM UI desi
    Deciding what a screen should be, or reviewing one: use the
    `prism-design` skill first.
 4. **Compose** windows with `AppShell::new().sidebar(..).toolbar(..).content(..)`.
+   A page that scrolls as one column, or opens on a picture, goes in
+   `.full_bleed_content(..)` instead: on macOS 26+ with gpui-fast it passes
+   beneath a floating glass sidebar and toolbar; elsewhere the shell docks.
+   `Page` and `SafeAreaView` keep text clear of the chrome (`safe_area()`).
+   Split panes stay in `.content(..)`.
    Use `Sidebar`/`SidebarSection`/`SidebarItem`, `Toolbar`/`ToolbarGroup`,
    `Page`, `Section`, `Grid`, `List`, `Table`, `PropertyList`, `ActionBar`,
    `Picker`, `SettingsGroup`, `Card`, `Stat`, `Banner`, `Field`, `labeled(..)`, `Tabs`,
    `SegmentedControl`, `Button` (`primary/tonal/outline/ghost/destructive/link`),
-   `Switch`, `Checkbox`, `Radio`, `Badge`, `Chip`, `Avatar`, `ProgressBar`,
+   `Switch`, `Checkbox`, `Radio`, `Slider`, `Badge`, `Chip`, `Avatar`, `ProgressBar`,
+   `Picture`, `Mosaic`, `Expand`,
    `EmptyState`, `LogView`, `TerminalFrame`, `CodeEditor`, `DiffView`.
 5. **State is the caller's.** Pass `checked/selected/value`; update your entity
    in callbacks and `cx.notify()`.
@@ -64,7 +70,7 @@ alone. The decisions to make, in order:
    Choose `gpui-fast` only for glass that must refract scrolling in-window
    content and when its extra memory per composited layer is acceptable
    (`docs/benchmarks-0.3.md`). Never enable both. Both are tested in CI.
-2. **Dependencies**: `prism-ui = "0.4"` plus a direct `gpui-kit = "=0.13.0"`
+2. **Dependencies**: `prism-ui = "0.5"` plus a direct `gpui-kit = "=0.13.0"`
    with the same backend feature.
 3. **Init**: replace `gpui_kit::init(cx)` with `prism_ui::init(settings, cx)`
    (new apps: `prism_ui::run`).

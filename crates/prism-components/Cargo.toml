@@ -43,3 +43,15 @@ name = "native_stress"
 # Opens real windows; run explicitly with --test native_stress.
 harness = false
 test = false
+
+[[test]]
+name = "native_full_bleed"
+# Opens real windows; run explicitly with --test native_full_bleed.
+harness = false
+test = false
+
+[[test]]
+name = "native_knob_lens"
+# Opens a real window; run explicitly with --test native_knob_lens.
+harness = false
+test = false

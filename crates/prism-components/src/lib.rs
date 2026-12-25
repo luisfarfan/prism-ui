@@ -11,7 +11,7 @@ mod budget;
 #[cfg(all(target_os = "macos", feature = "gpui-fast"))]
 mod composed;
 #[macro_use]
-mod lite;
+mod lens;
 pub mod collection;
 pub mod controls;
 pub mod diagnostics;
@@ -21,6 +21,8 @@ pub mod forms;
 pub mod icon;
 pub mod kit;
 pub mod layout;
+mod lite;
+pub mod media;
 pub mod motion;
 pub mod navigation;
 pub mod overlay_host;
@@ -28,6 +30,7 @@ pub mod overlays;
 pub mod probe;
 pub mod scroll;
 pub mod shell;
+pub mod slider;
 pub mod surface;
 pub mod text;
 pub mod theme;
@@ -47,6 +50,7 @@ pub use engineering::{
 pub use forms::{MenuButton, Picker, SettingsGroup, SettingsRow, control_sized, more_menu, select};
 pub use icon::{Icon, IconName, Symbol};
 pub use layout::{ActionBar, Grid, Page, PropertyList, Section};
+pub use media::{Expand, Mosaic, Picture, mosaic_layout};
 pub use navigation::{
     Breadcrumbs, Pagination, PillNav, Sidebar, SidebarItem, SidebarSection, Tabs, Toolbar,
     ToolbarGroup,
@@ -54,7 +58,11 @@ pub use navigation::{
 pub use overlay_host::{NativeOverlay, OverlayOptions, Side};
 pub use overlays::{Field, confirm, open_command_palette, open_command_palette_with, toast};
 pub use scroll::{ScrollScope, scroll_scope};
-pub use shell::{AppShell, StatusBar, drag_region, sync_window, window_options};
+pub use shell::{
+    AppShell, SafeArea, SafeAreaView, ScrollEdge, StatusBar, drag_region, safe_area, sync_window,
+    track_content_scroll, window_options,
+};
+pub use slider::Slider;
 pub use surface::{Surface, box_shadows};
 pub use text::{Text, TextRole, Tone, audited_text, code_spans};
 pub use theme::{ActivePrism, CustomLanguage, Prism, PrismSettings, ToHsla};

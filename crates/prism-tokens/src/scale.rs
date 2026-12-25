@@ -183,6 +183,9 @@ pub enum ControlShape {
     Pill,
     /// A rounded rectangle using `Geometry::control_radius`.
     Rounded,
+    /// A rounded rectangle up to the medium height and a capsule from the
+    /// large one, as macOS 26 shapes its controls.
+    BySize,
 }
 
 /// Corner radii and component geometry of a visual language.
@@ -222,6 +225,30 @@ pub struct Geometry {
     pub focus_ring_width: f32,
     pub focus_ring_offset: f32,
     pub row_height: f32,
+    /// How far below floating chrome a scroll edge keeps fading out.
+    pub scroll_edge_fade: f32,
+    /// Opacity of a soft scroll edge where it meets the window edge.
+    pub scroll_edge_soft: f32,
+    /// Opacity of a hard scroll edge behind loose text such as a title.
+    pub scroll_edge_hard: f32,
+    /// Scroll distance over which a scroll edge appears.
+    pub scroll_edge_reveal: f32,
+    /// How far a glass control grows on every side while pressed (0: it
+    /// keeps its size).
+    pub press_grow: f32,
+    /// How far a held knob (switch, segmented indicator) grows on every
+    /// side.
+    pub knob_grow: f32,
+    /// The most a moving knob stretches, as a share of its width.
+    pub knob_stretch: f32,
+    /// Speed, in whole travels per second, at which the stretch is full.
+    pub knob_stretch_speed: f32,
+    /// Thickness of a slider's track.
+    pub slider_track: f32,
+    /// Width of a slider's knob.
+    pub slider_knob_width: f32,
+    /// Height of a slider's knob.
+    pub slider_knob_height: f32,
 }
 
 impl Geometry {
@@ -235,8 +262,8 @@ impl Geometry {
                 radius_md: 10.0,
                 radius_lg: 14.0,
                 radius_xl: 22.0,
-                control_shape: ControlShape::Pill,
-                control_radius: 9.0,
+                control_shape: ControlShape::BySize,
+                control_radius: 7.0,
                 chip_radius: 999.0,
                 checkbox_radius: 5.0,
                 card_radius: 14.0,
@@ -253,6 +280,17 @@ impl Geometry {
                 focus_ring_width: 3.0,
                 focus_ring_offset: 1.0,
                 row_height: h(30.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
+                press_grow: 2.0,
+                knob_grow: 2.0,
+                knob_stretch: 0.35,
+                knob_stretch_speed: 6.0,
+                slider_track: 6.0,
+                slider_knob_width: 20.0,
+                slider_knob_height: 16.0,
             },
             VisualLanguage::MaterialExpressive => Self {
                 radius_xs: 6.0,
@@ -278,6 +316,17 @@ impl Geometry {
                 focus_ring_width: 3.0,
                 focus_ring_offset: 2.0,
                 row_height: h(40.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
+                press_grow: 0.0,
+                knob_grow: 0.0,
+                knob_stretch: 0.0,
+                knob_stretch_speed: 1.0,
+                slider_track: 6.0,
+                slider_knob_width: 16.0,
+                slider_knob_height: 16.0,
             },
             VisualLanguage::Professional => Self {
                 radius_xs: 2.0,
@@ -303,6 +352,17 @@ impl Geometry {
                 focus_ring_width: 2.0,
                 focus_ring_offset: 0.0,
                 row_height: h(24.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
+                press_grow: 0.0,
+                knob_grow: 0.0,
+                knob_stretch: 0.0,
+                knob_stretch_speed: 1.0,
+                slider_track: 6.0,
+                slider_knob_width: 16.0,
+                slider_knob_height: 16.0,
             },
             VisualLanguage::Minimal => Self {
                 radius_xs: 3.0,
@@ -328,7 +388,28 @@ impl Geometry {
                 focus_ring_width: 2.0,
                 focus_ring_offset: 2.0,
                 row_height: h(32.0),
+                scroll_edge_fade: 24.0,
+                scroll_edge_soft: 0.78,
+                scroll_edge_hard: 0.96,
+                scroll_edge_reveal: 16.0,
+                press_grow: 0.0,
+                knob_grow: 0.0,
+                knob_stretch: 0.0,
+                knob_stretch_speed: 1.0,
+                slider_track: 6.0,
+                slider_knob_width: 16.0,
+                slider_knob_height: 16.0,
             },
+        }
+    }
+
+    /// Height of a toolbar item: a group of controls, or an action that
+    /// stands beside one.
+    pub fn toolbar_item(&self) -> f32 {
+        match self.control_shape {
+            // Tall enough to be a capsule, like the toolbar items of macOS.
+            ControlShape::BySize => self.control_lg,
+            _ => self.control_md + 4.0,
         }
     }
 
@@ -337,6 +418,8 @@ impl Geometry {
         match self.control_shape {
             ControlShape::Pill => height / 2.0,
             ControlShape::Rounded => self.control_radius,
+            ControlShape::BySize if height >= self.control_lg => height / 2.0,
+            ControlShape::BySize => self.control_radius.min(height / 2.0),
         }
     }
 }
@@ -417,11 +500,21 @@ mod tests {
     fn languages_differ_in_geometry() {
         let glass = Geometry::new(VisualLanguage::LiquidGlass, Density::Regular);
         let pro = Geometry::new(VisualLanguage::Professional, Density::Regular);
-        assert_eq!(glass.control_shape, ControlShape::Pill);
+        assert_eq!(glass.control_shape, ControlShape::BySize);
         assert_eq!(pro.control_shape, ControlShape::Rounded);
         assert!(glass.card_radius > pro.card_radius * 1.5);
         assert!(glass.sidebar_inset > 0.0 && pro.sidebar_inset == 0.0);
-        assert_eq!(glass.control_corner(30.0), 15.0);
+        // Small and medium controls are rounded rectangles; large ones and
+        // toolbar items are capsules.
+        assert_eq!(glass.control_corner(glass.control_sm), glass.control_radius);
+        assert_eq!(glass.control_corner(glass.control_md), glass.control_radius);
+        assert_eq!(
+            glass.control_corner(glass.control_lg),
+            glass.control_lg / 2.0
+        );
+        assert_eq!(glass.toolbar_item(), glass.control_lg);
+        let material = Geometry::new(VisualLanguage::MaterialExpressive, Density::Regular);
+        assert_eq!(material.control_corner(30.0), 15.0);
     }
 
     #[test]

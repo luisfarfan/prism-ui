@@ -247,5 +247,7 @@ pub fn launcher(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> A
                 .separator()
                 .item(PopupMenuItem::new("Hide suggestion"))
         }));
-    master_detail(380., command, detail, actions, cx)
+    // Rows keep the inset of every other list: their icons on the margin.
+    let list = div().size_full().px(px(12.)).child(command);
+    master_detail(380., list, detail, actions, cx)
 }

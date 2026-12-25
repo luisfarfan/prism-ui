@@ -8,16 +8,20 @@ use crate::app::Gallery;
 
 pub fn workspace(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
     let c = *cx.prism().colors();
+    // Text and controls keep the page margin the toolbar uses.
+    let edge = cx.prism().tokens().spacing.xl;
     let at = g.editor.read(cx).cursor_position();
     let main: AnyElement = match g.workspace_tab {
         0 => div()
             .size_full()
             .p(px(8.))
+            .pr(px(edge))
             .child(CodeEditor::new(&g.editor))
             .into_any_element(),
         _ => div()
             .size_full()
             .p(px(8.))
+            .pr(px(edge))
             .child(match &g.diff {
                 Some(d) => DiffView::new(d).into_any_element(),
                 None => EmptyState::new(IconName::GitCompare, "No changes").into_any_element(),
@@ -55,7 +59,7 @@ pub fn workspace(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .px(px(16.))
+                .px(px(edge))
                 .py(px(6.))
                 .child(
                     Breadcrumbs::new("ws-crumbs")
@@ -83,9 +87,15 @@ pub fn workspace(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
             div().flex_1().min_h_0().child(
                 h_resizable("ws-split")
                     .child(
-                        resizable_panel()
-                            .size(px(240.))
-                            .child(div().size_full().p(px(6.)).child(files)),
+                        resizable_panel().size(px(240.)).child(
+                            div()
+                                .size_full()
+                                .py(px(6.))
+                                .pr(px(6.))
+                                // A row pads its icon by 8.
+                                .pl(px(edge - 8.))
+                                .child(files),
+                        ),
                     )
                     .child(
                         resizable_panel().child(
@@ -93,7 +103,7 @@ pub fn workspace(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
                                 .child(resizable_panel().child(main))
                                 .child(
                                     resizable_panel().size(px(220.)).child(
-                                        div().size_full().p(px(8.)).child(
+                                        div().size_full().p(px(8.)).pr(px(edge)).child(
                                             TerminalFrame::new("ws-term", "Output — cargo run")
                                                 .running(true)
                                                 .child(

@@ -8,7 +8,7 @@ test: exit code 0 or 1, captures, and a JSON report.
 
 ```toml
 [dev-dependencies]
-prism-visual = "0.4"
+prism-visual = "0.5"
 
 [[test]]
 name = "visual"
@@ -77,7 +77,16 @@ structural audit still runs.
   out, and their cuts, overlaps and contrast are checked from that report.
   Prefer `Text`; use `audited_text` where a row styles its own text.
 - Native glass and vibrancy. The system composites them outside GPUI, so
-  captures use fills. Look at the running app.
+  captures use fills. Look at the running app:
+  `scripts/capture-gallery.sh <out-dir>` photographs the real Gallery, window
+  by window, in light and dark.
+- The full-bleed shell, unless you force it. Without window composition the
+  chrome docks, so a headless capture never lays content out beneath it.
+  `AppShell::force_floating_chrome()` floats the chrome as fills: the `bleed`
+  suite (`crates/prism-visual/tests/bleed.rs`) uses it to check that text
+  starts clear of the chrome and that the page's edges are the toolbar's.
+  That is a layout audit. It says nothing about what glass shows through or
+  whether text stays legible over it.
 - Jank. Measure it: `docs/benchmarks-0.3.md`.
 
 Captures need macOS. Elsewhere suites print `skipped` and pass; do not count

@@ -7,7 +7,7 @@ mod native;
 mod patterns;
 mod playground;
 
-pub use apps::{LauncherState, RunsState};
+pub use apps::{AtlasState, LauncherState, RunsState, atlas_sidebar, atlas_toolbar};
 pub use native::{open_demo_overlay, surface_records};
 pub use playground::acme;
 
@@ -36,6 +36,7 @@ pub fn render(g: &mut Gallery, window: &mut Window, cx: &mut Context<Gallery>) -
         Page::Data => components::data(g, window, cx),
         Page::Developer => components::developer(g, window, cx),
         Page::Patterns => patterns::patterns(g, window, cx),
+        Page::Atlas => apps::atlas(g, window, cx),
         Page::Launcher => apps::launcher(g, window, cx),
         Page::Runs => apps::runs(g, window, cx),
         Page::Dashboard => apps::dashboard(g, window, cx),

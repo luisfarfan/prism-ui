@@ -58,6 +58,7 @@ pub struct Surface {
     backing: Option<Rgba>,
     outline: Option<bool>,
     scroll_passthrough: Option<ScrollHandle>,
+    pointer_passthrough: bool,
     children: Vec<AnyElement>,
 }
 
@@ -76,6 +77,7 @@ impl Surface {
             backing: None,
             outline: None,
             scroll_passthrough: None,
+            pointer_passthrough: false,
             children: Vec::new(),
         }
     }
@@ -132,6 +134,12 @@ impl Surface {
     /// inside it. Surfaces inside a [`scroll_scope`](crate::scroll_scope)
     /// pick the scope's handle up automatically; use this only to override
     /// it or for a scroll container you cannot wrap.
+    /// Leaves pointer events to whatever is behind the surface, for glass
+    /// that is only looked through, such as a control's lens.
+    pub fn pointer_passthrough(mut self) -> Self {
+        self.pointer_passthrough = true;
+        self
+    }
     pub fn scroll_passthrough(mut self, handle: &ScrollHandle) -> Self {
         self.scroll_passthrough = Some(handle.clone());
         self
@@ -174,7 +182,12 @@ impl Surface {
             self.role,
             SurfaceRole::Sidebar | SurfaceRole::Inspector | SurfaceRole::Toolbar
         );
-        let tinted = chrome && prism.colors().ambient_glow.is_some();
+        let placement = self.placement.unwrap_or(self.role.default_placement());
+        // Glass composited over the app's own content shows that content,
+        // tint included, so it stays glass.
+        let samples_content =
+            placement == Placement::Floating && prism.capabilities().window_composition;
+        let tinted = chrome && !samples_content && prism.colors().ambient_glow.is_some();
         let material = self.material.unwrap_or_else(|| {
             if tinted {
                 Material::Solid
@@ -182,7 +195,6 @@ impl Surface {
                 prism.default_material(self.role)
             }
         });
-        let placement = self.placement.unwrap_or(self.role.default_placement());
         prism.resolve_material(material, self.role, placement, self.tint)
     }
 }
@@ -289,6 +301,14 @@ impl RenderOnce for Surface {
             .scroll_passthrough
             .clone()
             .or_else(crate::scroll::current);
+        // A toolbar group floating over full-bleed content scrolls that
+        // content. Its handle is registered after the chrome is laid out, so
+        // it is looked up when the wheel turns.
+        let shell = match (&scroll_passthrough, self.role) {
+            (None, SurfaceRole::Toolbar) => crate::shell::chrome(),
+            _ => None,
+        };
+        let scrolls = scroll_passthrough.is_some() || shell.is_some();
         let mut native = None;
         let mut rendered = Rendered::Painted;
         // gpui-fast: glass composited between GPUI layers samples the app's
@@ -432,7 +452,7 @@ impl RenderOnce for Surface {
             .when_some(native, |this, view| {
                 this.child(div().absolute().inset_0().child(view))
             })
-            .when(is_native, |this| {
+            .when(is_native && !self.pointer_passthrough, |this| {
                 // GPUI routes mouse events to a hovered native view (and on
                 // gpui-fast a composited native surface blocks what is
                 // behind it). This shield sits above it so hover, clicks and
@@ -444,8 +464,14 @@ impl RenderOnce for Surface {
                         .absolute()
                         .inset_0()
                         .block_mouse_except_scroll()
-                        .when_some(scroll_passthrough, |shield, handle| {
+                        .when(scrolls, |shield| {
                             shield.on_scroll(move |event, window, _| {
+                                let handle = scroll_passthrough
+                                    .clone()
+                                    .or_else(|| shell.as_ref()?.content_scroll());
+                                let Some(handle) = handle else {
+                                    return;
+                                };
                                 let delta = event.delta.pixel_delta(window.line_height());
                                 let max = handle.max_offset();
                                 let offset = handle.offset() + delta;

@@ -4,6 +4,60 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org). Until 1.0, minor versions may
 break the API.
 
+## [Unreleased]
+
+## [0.5.0] - 2026-12-25 — Liquid Glass like a native app
+### Breaking
+- `Geometry`, `SemanticColors` and `ControlShape` in `prism-tokens` gained
+  public members, listed below. Code that builds the structs field by field
+  or matches `ControlShape` exhaustively must add them; code that starts from
+  a visual language's tokens is unaffected.
+
+### Added
+- Full-bleed shell: `AppShell::full_bleed_content` runs the content beneath
+  a floating glass sidebar and toolbar, which refract it where glass can be
+  composited over the app's own content (macOS 26+, `gpui-fast`). `safe_area()`
+  and `SafeAreaView` say how far the chrome reaches; `Page` pads by it.
+  Everywhere else the same shell docks (ADR 0020).
+- `ToolbarGroup`: related toolbar items in one glass capsule.
+  `Button::toolbar_item`, `IconButton::toolbar_item` and
+  `SegmentedControl::appearance(false)` for the items inside it.
+- Media: `Picture`, `Mosaic`, `Expand` and `Page::hero`.
+- `Slider`: a horizontal slider for one value, drawn by PRISM over GPUI Kit's
+  `SliderState`. The knob stays inside the track's ends. `kit::Slider` remains
+  for ranges and vertical sliders (ADR 0008, amended).
+- `ControlShape::BySize` and the geometry tokens `press_grow`, `knob_grow`,
+  `knob_stretch`, `knob_stretch_speed`, `slider_track`, `slider_knob_width`,
+  `slider_knob_height`, `scroll_edge_fade`, `scroll_edge_soft`,
+  `scroll_edge_hard` and `scroll_edge_reveal`.
+- The colours `media_scrim` and `on_media`, for text over a picture.
+- `AppShell::force_floating_chrome` and the `bleed` suite of `prism-visual`:
+  the full-bleed layout rendered headlessly with fills, to audit margins and
+  text. It does not test glass.
+- `scripts/capture-gallery.sh` captures the real Gallery by window, in light
+  and dark, with a review set when no page is named.
+- `native_full_bleed` and `native_knob_lens`: real-window tests of the
+  floating chrome and of the knob lens.
+
+### Changed
+- The Gallery defaults to `gpui-fast`; the library crates stay on `gpui-pre`.
+  Workspace gates now name one backend for every crate (AGENTS.md, CI).
+- Liquid Glass controls are shaped by size: a rounded rectangle up to the
+  medium height, a capsule from the large one, and a circle for an icon
+  alone. Toolbar items are 36 pt tall (ADR 0021). The other languages keep
+  their shapes.
+- Liquid Glass: a held switch knob, segmented indicator or slider knob grows,
+  becomes one native glass lens per window and stretches with its speed;
+  toolbar groups grow and catch light while pressed. Painted where glass
+  cannot be composited, inside glass, and under Reduce Transparency; no
+  growth or stretch under Reduce Motion.
+- Liquid Glass: the selected sidebar item is semibold.
+- `ActionBar` starts its context at the page margin, and `StatusBar` pads by
+  it, so both bars end where the toolbar does.
+- Gallery: every page that scrolls as one column is full bleed; stories no
+  longer frame their preview; Atlas, a library of places, is the first page
+  under Applications.
+
 ## [0.4.0] - 2026-12-14 — Visual excellence
 ### Added
 - `prism-visual`: renders real views headlessly in any language, mode and size

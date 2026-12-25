@@ -5,6 +5,10 @@
 //! without visual gain: text editing, selects with search, tables, trees,
 //! menus, popovers, dialogs, sheets, resizable panels and sliders. Use them
 //! through this module so applications depend on PRISM's API surface.
+//!
+//! `Slider` here is GPUI Kit's, for a range or a vertical slider. A
+//! horizontal slider for one value is `prism_components::Slider`, drawn by
+//! PRISM over the same `SliderState`.
 
 pub use gpui_kit::component::WindowExt;
 pub use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};

@@ -12,7 +12,8 @@
 //!         .brand(Rgba::hex(0xFF375F)),
 //! );
 //! assert!(tokens.colors.text.contrast(tokens.colors.background) >= 7.0);
-//! assert_eq!(tokens.geometry.control_corner(30.0), 15.0); // pill controls
+//! // Large controls are capsules; smaller ones are rounded rectangles.
+//! assert_eq!(tokens.geometry.control_corner(36.0), 18.0);
 //! ```
 
 pub mod color;

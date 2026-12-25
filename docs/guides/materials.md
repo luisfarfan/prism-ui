@@ -24,6 +24,30 @@ Window background: Transparent on macOS when native hosting is available,
 Mica / Mica Alt on Windows 11, blur on KDE Wayland, opaque in Minimal and with
 Reduce Transparency.
 
+## Content beneath the chrome
+
+```rust,ignore
+AppShell::new()
+    .sidebar(sidebar)
+    .toolbar(Toolbar::new("bar").trailing(ToolbarGroup::new("view").child(...)))
+    .full_bleed_content(Page::new("library", "Library").hero(picture).child(...))
+```
+
+With `full_bleed_content` the content fills the window and the sidebar and
+toolbar float over it as glass that refracts it. That needs glass composited
+over the app's own content: macOS 26+, the `gpui-fast` backend, a language
+whose chrome is glass, and neither Reduce Transparency nor the Performance
+policy. Everywhere else the same shell docks and nothing shows through.
+
+Content keeps its text clear of the chrome with `safe_area()`; `Page` and
+`SafeAreaView` already pad by it. Keep glass in the chrome: a toolbar's
+groups, the sidebar, overlays. Glass on glass and glass inside content are
+not materials the system's own apps use (ADR 0020).
+
+In Liquid Glass a held switch knob, segmented indicator or slider knob turns
+into a glass lens. A window lends that lens to one control at a time, so a
+whole window of controls spends one native material (ADR 0021).
+
 ## Native surfaces inside scrolling content
 
 GPUI routes all mouse input over a hosted native view to that view, so a

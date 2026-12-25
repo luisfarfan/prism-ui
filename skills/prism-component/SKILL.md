@@ -28,8 +28,9 @@ Follow `AGENTS.md`. Steps:
    (and `tests/focus.rs` if it takes focus); inspect
    `target/prism-visual/` diffs, then `PRISM_UPDATE_GOLDENS=1`.
 9. **Gates**: fmt, clippy `-D warnings`, `cargo test --workspace` for
-   **both backends** (default, and `--no-default-features --features` with
-   every crate's `gpui-fast`, `CARGO_TARGET_DIR=target/fast`); on macOS also
+   **both backends**, each named for every crate (`--no-default-features
+   --features` with every crate's `gpui-pre`, then `gpui-fast`; the exact
+   lines are in AGENTS.md; never workspace defaults, which enable both); on macOS also
    `--test native_lifecycle` and `--test native_stress` if you touched
    surfaces/materials. Native
    failures go through `diagnostics::report_native_error`, never `.ok()`.
@@ -38,5 +39,6 @@ Follow `AGENTS.md`. Steps:
    caches, no timers or polling; release native resources on drop without
    waiting for another element to render (ADR 0014, 0016).
    Performance-sensitive changes: compare with `scripts/lab.py`.
-10. **Evidence**: `scripts/capture-gallery.sh docs/evidence page:language:mode`
-    for visible changes.
+10. **Evidence**: `scripts/capture-gallery.sh <out-dir> page:language:mode`
+    captures the real Gallery by window (no page named: the review set, light
+    and dark). Look at the pictures; the suites cannot show glass.

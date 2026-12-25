@@ -26,11 +26,11 @@ uses, and pin Kit exactly like PRISM does.
 
 ```toml
 # gpui-pre (default)
-prism-ui = "0.4"
+prism-ui = "0.5"
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component"] }
 
 # gpui-fast
-prism-ui = { version = "0.4", default-features = false, features = ["gpui-fast"] }
+prism-ui = { version = "0.5", default-features = false, features = ["gpui-fast"] }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-fast", "component"] }
 ```
 
@@ -143,6 +143,7 @@ cargo test --workspace                                   # with gpui-kit/test-su
   in your own docs that they get PRISM's honest fallbacks, not native glass.
 
 ## What not to do
-- Don't enable both `gpui-pre` and `gpui-fast`; `gpui-base` refuses to build.
+- Don't enable both `gpui-pre` and `gpui-fast`: the build succeeds and GPUI Kit
+  uses `gpui-fast` alone, so nothing runs on `gpui-pre`.
 - Don't call AppKit for materials yourself; request a `Material`.
 - Don't keep a second theme in sync by hand; PRISM writes Kit's theme.

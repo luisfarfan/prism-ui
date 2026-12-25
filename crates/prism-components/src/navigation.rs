@@ -8,7 +8,7 @@ use gpui_kit::{
     ParentElement, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
     Styled, Window, div, prelude::FluentBuilder as _, px,
 };
-use prism_materials::{Material, SurfaceRole};
+use prism_materials::{Material, Placement, SurfaceRole};
 use prism_tokens::VisualLanguage;
 
 use crate::controls::{ControlSize, IconButton, focus_ring, tooltip};
@@ -109,13 +109,25 @@ impl RenderOnce for Sidebar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let prism = cx.prism().clone();
         let g = prism.tokens().geometry;
-        let inset = g.sidebar_inset;
+        // Over full-bleed content the sidebar is glass that refracts it. The
+        // tokens do not know the system: from macOS 27 that glass runs from
+        // edge to edge of the window; on macOS 26 it is an inset panel.
+        let floating = crate::shell::chrome().is_some();
+        let edge_to_edge = floating && edge_to_edge_sidebar(prism.capabilities());
+        let inset = if edge_to_edge { 0.0 } else { g.sidebar_inset };
         let mut surface = Surface::new(self.id.clone(), SurfaceRole::Sidebar);
         if let Some(m) = self.material {
             surface = surface.material(m);
         }
-        let border =
-            inset == 0.0 && !matches!(prism.language(), VisualLanguage::MaterialExpressive);
+        if floating {
+            surface = surface.placement(Placement::Floating);
+        }
+        if edge_to_edge {
+            surface = surface.radius(0.0);
+        }
+        let border = inset == 0.0
+            && !floating
+            && !matches!(prism.language(), VisualLanguage::MaterialExpressive);
         let c = *prism.colors();
         let collapsed = self.collapsed;
         // One flat column, so the scroll handle can bring any item into view.
@@ -153,6 +165,7 @@ impl RenderOnce for Sidebar {
         } else {
             self.width
         };
+        crate::shell::report(|area| area.left = width + inset * 2.0);
         div()
             .h_full()
             .flex_shrink_0()
@@ -199,6 +212,12 @@ impl RenderOnce for Sidebar {
                     }),
             )
     }
+}
+
+/// Whether a sidebar floating over content reaches the window's edges, as
+/// the system's own do from macOS 27.
+fn edge_to_edge_sidebar(caps: &prism_platform::Capabilities) -> bool {
+    caps.os == prism_platform::Os::MacOs && caps.os_version.is_some_and(|v| v.major >= 27)
 }
 
 /// A titled group of sidebar items.
@@ -385,7 +404,15 @@ impl RenderOnce for SidebarItem {
             .gap(px(8.0))
             .rounded(px(radius))
             .text_color(if self.selected { sel_fg } else { c.text }.hsla())
-            .font_weight(FontWeight::MEDIUM)
+            // Liquid Glass marks the selection with weight too. The label
+            // fills the row, so a wider word moves nothing beside it.
+            .font_weight(
+                if self.selected && language == VisualLanguage::LiquidGlass {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                },
+            )
             .when(self.selected, |b| b.bg(sel_bg.hsla()))
             .when(!self.selected, |b| b.hover(|s| s.bg(c.hover_layer.hsla())))
             .cursor_pointer()
@@ -483,16 +510,19 @@ impl RenderOnce for Toolbar {
         let edge = cx.prism().tokens().spacing.xl;
         let h = (g.control_md + 16.0).max(44.0);
         let has_leading = !self.leading.is_empty();
+        // Over full-bleed content the bar itself has no material: its groups
+        // are the glass. It still takes clicks, so nothing beneath it does.
+        let floating = crate::shell::chrome().is_some();
+        crate::shell::report(|area| area.top = h);
+        crate::shell::report_loose_text(self.title.is_some());
         let bar = div()
             .flex()
             .flex_shrink_0()
             .items_center()
             .gap(px(8.0))
             .h(px(h))
-            .pr(px(12.0))
-            // Controls have padding of their own; a bare title starts where
-            // the page's content does.
-            .pl(px(if has_leading { 12.0 } else { edge }))
+            // The first and last items line up with the page's content.
+            .px(px(edge))
             .when(self.reserve_window_controls, |d| {
                 d.pl(px(WINDOW_CONTROLS_WIDTH))
             })
@@ -524,7 +554,17 @@ impl RenderOnce for Toolbar {
                     .children(self.trailing),
             );
         if self.draggable {
-            crate::shell::drag_region(self.id, bar, window, cx).into_any_element()
+            crate::shell::drag_region(self.id, bar, window, cx)
+                .when(floating, |d| d.block_mouse_except_scroll())
+                .into_any_element()
+        } else if floating {
+            div()
+                .id(self.id)
+                .w_full()
+                .flex_shrink_0()
+                .block_mouse_except_scroll()
+                .child(bar)
+                .into_any_element()
         } else {
             bar.into_any_element()
         }
@@ -556,25 +596,84 @@ impl ParentElement for ToolbarGroup {
 }
 
 impl RenderOnce for ToolbarGroup {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let g = cx.prism().tokens().geometry;
-        let h = g.control_md + 4.0;
+        let h = g.toolbar_item();
         let glass = cx.prism().language() == VisualLanguage::LiquidGlass;
+        // Glass answers a press: the group grows a little and catches more
+        // light, then springs back. Reduce Motion keeps only the light.
+        let held = window.use_keyed_state((self.id.clone(), "held"), cx, |_, _| false);
+        let press = if glass {
+            crate::motion::animated_value(
+                window,
+                cx,
+                (self.id.clone(), "press"),
+                if *held.read(cx) { 1.0 } else { 0.0 },
+                prism_motion::MotionRole::Micro,
+            )
+            .clamp(0.0, 1.5)
+        } else {
+            0.0
+        };
+        let spatial = cx
+            .prism()
+            .transition(prism_motion::MotionRole::Micro)
+            .spatial;
+        let grow = if spatial { g.press_grow * press } else { 0.0 };
+        let h = h + grow * 2.0;
+        let light = cx.prism().colors().highlight;
         let surface = Surface::new(self.id, SurfaceRole::Toolbar).radius(h / 2.0);
-        let surface = if glass {
+        let surface = if glass && crate::shell::chrome().is_some() {
+            // Over full-bleed content the group refracts what scrolls
+            // beneath it.
+            surface
+                .material(Material::Glass)
+                .placement(Placement::Floating)
+        } else if glass {
             surface.material(Material::Glass)
         } else {
             surface
                 .material(Material::Solid)
                 .backing(cx.prism().colors().background)
         };
+        let set = |down: bool| {
+            let held = held.clone();
+            move |cx: &mut App| {
+                held.update(cx, |held, cx| {
+                    if *held != down {
+                        *held = down;
+                        cx.notify();
+                    }
+                });
+            }
+        };
+        let (press_down, release, release_out) = (set(true), set(false), set(false));
         surface
+            .relative()
             .flex()
             .items_center()
             .h(px(h))
-            .px(px(2.0))
+            // Growing outwards leaves its neighbours where they are.
+            .m(px(-grow))
+            // A medium control inside keeps the same distance to the group's
+            // edge on every side.
+            .px(px((g.toolbar_item() - g.control_md) / 2.0 + grow))
             .gap(px(2.0))
             .when(!glass, |s| s.bg(cx.prism().colors().control.hsla()))
+            .when(glass, |s| {
+                s.capture_any_mouse_down(move |_, _, cx| press_down(cx))
+                    .capture_any_mouse_up(move |_, _, cx| release(cx))
+                    .on_mouse_up_out(gpui_kit::MouseButton::Left, move |_, _, cx| release_out(cx))
+            })
+            .when(press > 0.0, |s| {
+                s.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(h / 2.0))
+                        .bg(light.with_alpha(light.a * press.min(1.0)).hsla()),
+                )
+            })
             .children(self.children)
     }
 }

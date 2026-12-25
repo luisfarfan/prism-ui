@@ -9,12 +9,12 @@ use gpui_kit::{
     Window, WindowHandle, base::Root, div, prelude::*, px, size,
 };
 use prism_components::{
-    ActivePrism, Button, Checkbox, Chip, IconName, List, ListRow, Meter, Picker, PillNav, Prism,
-    PrismSettings, Radio, SegmentedControl, Stat, StatChart, Status, Surface, Switch, Table,
-    TableColumn, Tabs, Text, confirm,
+    ActivePrism, AppShell, Button, Checkbox, Chip, Expand, IconName, List, ListRow, Meter, Mosaic,
+    Picker, Picture, PillNav, Prism, PrismSettings, Radio, SafeAreaView, SegmentedControl, Slider,
+    Stat, StatChart, Status, Surface, Switch, Table, TableColumn, Tabs, Text, Toolbar, confirm,
     navigation::{Sidebar, SidebarItem, SidebarSection, page_slots},
 };
-use prism_materials::{Material, SurfaceRole};
+use prism_materials::{Material, Placement, SurfaceRole};
 use prism_tokens::{ColorMode, Rgba, VisualLanguage};
 
 fn open<V: Render>(
@@ -745,6 +745,28 @@ fn an_ambient_tint_turns_the_chrome_opaque(cx: &mut TestAppContext) {
                     .resolution(cx);
                 assert_eq!(glass.requested, Material::Glass);
             }
+            // Chrome floating over the app's own content samples that
+            // content, tint included, so it keeps its material wherever the
+            // window is composited. Without composition it would sample the
+            // desktop, and it turns opaque like anchored chrome.
+            let composited = cx.prism().capabilities().window_composition;
+            for role in chrome {
+                let anchored = Surface::new("s", role)
+                    .placement(Placement::Anchored)
+                    .resolution(cx);
+                let floating = Surface::new("s", role)
+                    .placement(Placement::Floating)
+                    .resolution(cx);
+                let default = cx.prism().default_material(role);
+                if tinted {
+                    assert_eq!(anchored.requested, Material::Solid, "{language:?} {role:?}");
+                    let kept = if composited { default } else { Material::Solid };
+                    assert_eq!(floating.requested, kept, "{language:?} {role:?}");
+                } else {
+                    assert_eq!(anchored.requested, default, "{language:?} {role:?}");
+                    assert_eq!(floating.requested, default, "{language:?} {role:?}");
+                }
+            }
             // Content is not chrome.
             let card = Surface::new("c", SurfaceRole::Card).resolution(cx);
             assert_eq!(
@@ -753,4 +775,275 @@ fn an_ambient_tint_turns_the_chrome_opaque(cx: &mut TestAppContext) {
             );
         });
     }
+}
+
+/// A shell whose content fills the window, with a marker at the content's
+/// origin and another kept inside the safe area.
+struct FullBleed;
+
+impl Render for FullBleed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        AppShell::new()
+            .sidebar(Sidebar::new("nav").section(
+                SidebarSection::new("Library").item(SidebarItem::new(
+                    "home",
+                    "Home",
+                    IconName::House,
+                )),
+            ))
+            .toolbar(Toolbar::new("bar").title(Text::headline("Home")))
+            .full_bleed_content(
+                // Buttons, because the test harness finds elements that
+                // keep state.
+                div()
+                    .relative()
+                    .size_full()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .child(Button::new("plane", "Plane")),
+                    )
+                    .child(SafeAreaView::new(div().child(Button::new("safe", "Safe")))),
+            )
+    }
+}
+
+#[gpui_kit::test]
+fn full_bleed_content_runs_beneath_floating_chrome(cx: &mut TestAppContext) {
+    for language in VisualLanguage::ALL {
+        init(cx, language);
+        let (handle, _) = open(cx, size(px(900.), px(600.)), |_, cx| cx.new(|_| FullBleed));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // The insets are reported by the chrome during layout and read
+            // by the content in the same frame; a second frame proves they
+            // are stable.
+            window.render_frame(cx);
+            let prism = cx.prism();
+            let floats = prism.capabilities().window_composition
+                && prism.default_material(SurfaceRole::Toolbar) == Material::Glass
+                && prism.default_material(SurfaceRole::Sidebar) == Material::Glass;
+            let plane = window.find("plane").bounds();
+            let safe = window.find("safe").bounds();
+            let sidebar = window.find("home").bounds();
+            if floats {
+                // The content starts at the window's corner, beneath
+                // sidebar and toolbar.
+                assert_eq!(plane.origin.x, px(0.), "{language:?}");
+                assert_eq!(plane.origin.y, px(0.), "{language:?}");
+                assert!(safe.origin.y > plane.origin.y, "{language:?}");
+            } else {
+                // Without glass over content the chrome is docked, as with
+                // `.content(..)`, and the content starts where it ends.
+                assert_eq!(plane.origin, safe.origin, "{language:?}");
+                assert!(plane.origin.y > px(0.), "{language:?}");
+            }
+            // Either way the safe area clears the sidebar.
+            assert!(safe.origin.x >= sidebar.right(), "{language:?}");
+        })
+        .unwrap();
+    }
+}
+
+/// A 2 × 2 picture, decoded the way an application's would be.
+fn tiny_image(cx: &App) -> std::sync::Arc<gpui_kit::RenderImage> {
+    let mut file = b"BM".to_vec();
+    file.extend_from_slice(&70u32.to_le_bytes());
+    file.extend_from_slice(&[0; 4]);
+    file.extend_from_slice(&54u32.to_le_bytes());
+    file.extend_from_slice(&40u32.to_le_bytes());
+    file.extend_from_slice(&2i32.to_le_bytes());
+    file.extend_from_slice(&2i32.to_le_bytes());
+    file.extend_from_slice(&1u16.to_le_bytes());
+    file.extend_from_slice(&24u16.to_le_bytes());
+    file.extend_from_slice(&[0; 24]);
+    file.extend_from_slice(&[128; 16]);
+    gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Bmp, file)
+        .to_image_data(cx.svg_renderer())
+        .expect("a valid bitmap")
+}
+
+/// A mosaic whose first picture opens into a view over it.
+#[derive(Default)]
+struct Album {
+    /// Where the open picture grew from, and whether it is still open.
+    open: Option<(gpui_kit::Bounds<Pixels>, bool)>,
+    closed: usize,
+}
+
+impl Render for Album {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let image = tiny_image(cx);
+        let this = cx.entity().downgrade();
+        let (opened, closed) = (this.clone(), this);
+        let open = self.open.map(|(from, open)| {
+            let image = image.clone();
+            Expand::new("detail", from, open, move |_, _, _| {
+                Picture::new("large", image, "The lake, large")
+                    .on_open(|_, _, _| {})
+                    .size_full()
+                    .into_any_element()
+            })
+            .on_closed(move |_, cx| {
+                let _ = closed.update(cx, |album, cx| {
+                    album.open = None;
+                    album.closed += 1;
+                    cx.notify();
+                });
+            })
+        });
+        div()
+            .relative()
+            .size_full()
+            .child(
+                Mosaic::new("album", 100.0)
+                    .gap(0.0)
+                    .tile_spanning(
+                        2,
+                        2,
+                        Picture::new("lake", image.clone(), "A lake at dawn")
+                            .title("Bled")
+                            .on_open(move |from, _, cx| {
+                                let _ = opened.update(cx, |album, cx| {
+                                    album.open = Some((from, true));
+                                    cx.notify();
+                                });
+                            })
+                            .size_full(),
+                    )
+                    .tile(Picture::new("dunes", image, "Dunes at noon").size_full()),
+            )
+            .children(open)
+    }
+}
+
+fn frames(cx: &mut TestAppContext, handle: WindowHandle<Root>, count: usize) {
+    for _ in 0..count {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+            .unwrap();
+    }
+}
+
+#[gpui_kit::test]
+fn a_picture_opens_into_a_view_that_fills_its_parent_and_goes_back(cx: &mut TestAppContext) {
+    for reduce_motion in [false, true] {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            Prism::init(
+                PrismSettings {
+                    reduce_motion: Some(reduce_motion),
+                    ..PrismSettings::default().language(VisualLanguage::LiquidGlass)
+                },
+                cx,
+            );
+        });
+        let window_size = size(px(600.), px(400.));
+        let (handle, view) = open(cx, window_size, |_, cx| cx.new(|_| Album::default()));
+        frames(cx, handle, 2);
+        let tile = cx
+            .update_window(handle.into(), |_, window, cx| {
+                let lake = window.find("lake");
+                // A picture that opens is a named button.
+                assert_eq!(lake.role(), Some(Role::Button));
+                assert_eq!(lake.label(), Some("A lake at dawn"));
+                let tile = lake.bounds();
+                // Two of the six columns that fit, and two rows of 3:4 cells.
+                assert_eq!(tile.size.width, px(200.));
+                assert_eq!(tile.size.height, px(150.));
+                window.click("lake", cx);
+                tile
+            })
+            .unwrap();
+        assert_eq!(
+            view.read_with(cx, |album, _| album.open),
+            Some((tile, true)),
+            "the picture reports where it is"
+        );
+        // Long enough for any language's spring to settle.
+        frames(cx, handle, 60);
+        cx.update_window(handle.into(), |_, window, cx| {
+            let large = window.find("large").bounds();
+            assert_eq!(large.origin, gpui_kit::point(px(0.), px(0.)));
+            assert_eq!(large.size, window_size, "reduce motion: {reduce_motion}");
+            let _ = cx;
+        })
+        .unwrap();
+        view.update(cx, |album, cx| {
+            album.open = album.open.map(|(from, _)| (from, false));
+            cx.notify();
+        });
+        frames(cx, handle, 60);
+        assert_eq!(
+            view.read_with(cx, |album, _| (album.open, album.closed)),
+            (None, 1)
+        );
+    }
+}
+
+struct Level {
+    level: Entity<prism_components::kit::SliderState>,
+    disabled: bool,
+}
+
+impl Render for Level {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(220.)).child(
+            Slider::new(&self.level)
+                .accessibility_label("Level")
+                .disabled(self.disabled),
+        )
+    }
+}
+
+fn level_window(
+    cx: &mut TestAppContext,
+    language: VisualLanguage,
+    disabled: bool,
+) -> (
+    WindowHandle<Root>,
+    Entity<prism_components::kit::SliderState>,
+) {
+    init(cx, language);
+    let (handle, view) = open(cx, size(px(400.), px(200.)), |_, cx| {
+        let level = cx.new(|_| prism_components::kit::SliderState::new().default_value(50.));
+        cx.new(|_| Level { level, disabled })
+    });
+    let level = view.read_with(cx, |view, _| view.level.clone());
+    (handle, level)
+}
+
+#[gpui_kit::test]
+fn slider_keeps_its_knob_inside_the_track_and_steps_with_keys(cx: &mut TestAppContext) {
+    for language in VisualLanguage::ALL {
+        let (handle, level) = level_window(cx, language, false);
+        let mut vcx = gpui_kit::VisualTestContext::from_window(handle.into(), cx);
+        vcx.update(|window, cx| window.render_frame(cx));
+        let knob = vcx.update(|_, cx| cx.prism().tokens().geometry.slider_knob_width);
+        // The value is mapped over the track less one knob: its ends are
+        // half a knob inside the slider's own.
+        let at = |share: f32| gpui_kit::point(px(knob / 2.0 + (220.0 - knob) * share), px(12.));
+        vcx.simulate_click(at(0.25), gpui_kit::Modifiers::default());
+        vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 25., "{language:?}"));
+        vcx.simulate_click(at(1.0), gpui_kit::Modifiers::default());
+        vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 100., "{language:?}"));
+        // The click focused it; keys step it.
+        vcx.simulate_keystrokes("left left home right");
+        vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 1., "{language:?}"));
+    }
+}
+
+#[gpui_kit::test]
+fn disabled_slider_takes_no_value(cx: &mut TestAppContext) {
+    let (handle, level) = level_window(cx, VisualLanguage::LiquidGlass, true);
+    let mut vcx = gpui_kit::VisualTestContext::from_window(handle.into(), cx);
+    vcx.update(|window, cx| window.render_frame(cx));
+    vcx.simulate_click(
+        gpui_kit::point(px(60.), px(12.)),
+        gpui_kit::Modifiers::default(),
+    );
+    vcx.simulate_keystrokes("right end");
+    vcx.update(|_, cx| assert_eq!(level.read(cx).value().end(), 50.));
 }

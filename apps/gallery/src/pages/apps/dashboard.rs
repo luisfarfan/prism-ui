@@ -156,6 +156,7 @@ pub fn dashboard(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> 
                 .trailing(Text::caption(when))
         }));
     Page::new("dashboard", "Operations")
+        .track_scroll(&crate::story::page_scroll())
         .description("Five services in three regions. One needs attention.")
         .action(
             Picker::new("range", "Range")

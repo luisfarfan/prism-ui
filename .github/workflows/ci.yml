@@ -32,8 +32,13 @@ jobs:
       - run: cargo fmt --all -- --check
       - name: Release tooling tests (perf gate)
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
-      - name: Clippy (gpui-pre, default)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+      # Each backend is named for every crate: the Gallery defaults to
+      # gpui-fast and the libraries to gpui-pre, so a workspace command with
+      # default features would enable both and build gpui-fast alone.
+      - name: Clippy (gpui-pre)
+        run: cargo clippy --workspace --all-targets --no-default-features --features "$PRE" -- -D warnings
+        env:
+          PRE: prism-gallery/gpui-pre,prism-lab/gpui-pre,prism-ui/gpui-pre,prism-components/gpui-pre,prism-materials/gpui-pre,prism-platform/gpui-pre
       - name: Clippy (gpui-fast)
         run: cargo clippy --workspace --all-targets --no-default-features --features "$FAST" -- -D warnings
         env:
@@ -49,6 +54,7 @@ jobs:
         backend: [gpui-pre, gpui-fast]
     runs-on: ${{ matrix.os }}
     env:
+      PRE: prism-gallery/gpui-pre,prism-lab/gpui-pre,prism-ui/gpui-pre,prism-components/gpui-pre,prism-materials/gpui-pre,prism-platform/gpui-pre
       FAST: prism-gallery/gpui-fast,prism-lab/gpui-fast,prism-ui/gpui-fast,prism-components/gpui-fast,prism-materials/gpui-fast,prism-platform/gpui-fast
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,15 +74,16 @@ jobs:
       - name: Select backend
         shell: bash
         run: |
-          # Workspace-wide commands name every crate's feature; single
-          # package (-p) commands can only name that package's own features.
+          # Workspace-wide commands name every crate's feature, for both
+          # backends: defaults differ per crate (the Gallery is gpui-fast).
+          # Single package (-p) commands can only name that package's own
+          # features.
           if [ "${{ matrix.backend }}" = "gpui-fast" ]; then
             echo "BACKEND_ARGS=--no-default-features --features $FAST" >> "$GITHUB_ENV"
-            echo "PKG_BACKEND_ARGS=--no-default-features --features gpui-fast" >> "$GITHUB_ENV"
           else
-            echo "BACKEND_ARGS=" >> "$GITHUB_ENV"
-            echo "PKG_BACKEND_ARGS=" >> "$GITHUB_ENV"
+            echo "BACKEND_ARGS=--no-default-features --features $PRE" >> "$GITHUB_ENV"
           fi
+          echo "PKG_BACKEND_ARGS=--no-default-features --features ${{ matrix.backend }}" >> "$GITHUB_ENV"
       - name: Build
         shell: bash
         run: cargo build --workspace --all-targets $BACKEND_ARGS

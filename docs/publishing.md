@@ -1,5 +1,6 @@
-Status: **0.4.0 published** on 2026-12-14 (visual excellence; adds
-`prism-visual`, the seventh crate), from the `v0.4.0` tag. 0.3.1 and 0.3.0
+Current release: **0.5.0**, 2026-12-25 (Liquid Glass like a native app),
+from the `v0.5.0` tag. 0.4.0 was published on 2026-12-14 (visual excellence;
+added `prism-visual`, the seventh crate) from `v0.4.0`. 0.3.1 and 0.3.0
 were published on 2026-12-09 from their tags; each was verified with
 `scripts/smoke-published.sh` on both backends.
 Publishing needs a crates.io API token (see **Credentials**). crates.io
@@ -33,11 +34,11 @@ read -rs CARGO_REGISTRY_TOKEN && export CARGO_REGISTRY_TOKEN
 ```
 
 ## Publish
-From a clean checkout of the `v0.3.0` tag:
+From a clean checkout of the release tag:
 
 ```bash
-git checkout v0.3.0
-scripts/publish-crates.sh            # dry run: verifies all six, uploads nothing
+git checkout vX.Y.Z
+scripts/publish-crates.sh            # dry run: verifies all seven, uploads nothing
 scripts/publish-crates.sh --execute  # publishes, in order, waiting for the index
 ```
 
@@ -52,7 +53,7 @@ workspace that depends only on the published crates, for both backends,
 builds it and runs a headless check:
 
 ```bash
-scripts/smoke-published.sh 0.3.0
+scripts/smoke-published.sh X.Y.Z
 ```
 
 ## What CI verifies

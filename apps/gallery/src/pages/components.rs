@@ -3,7 +3,7 @@
 use prism_ui::gpui::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
-use prism_ui::kit::{DataTable, Input, ListItem, Select, Slider, Textarea, WindowExt as _, tree};
+use prism_ui::kit::{DataTable, Input, ListItem, Select, Textarea, WindowExt as _, tree};
 use prism_ui::prelude::*;
 
 use crate::app::Gallery;
@@ -186,6 +186,7 @@ Radio::new("daily", "Daily").checked(sel == 2).position(3, 4).on_select(|_, cx| 
                 "Segmented control",
                 "A sliding indicator with the StateChange transition.",
                 stack(12.)
+                    .max_w(px(520.))
                     .child(
                         SegmentedControl::new("seg-1")
                             .options(["Day", "Week", "Month", "Year"])
@@ -231,10 +232,17 @@ Radio::new("daily", "Daily").checked(sel == 2).position(3, 4).on_select(|_, cx| 
             story(
                 "slider",
                 "Slider",
-                "GPUI Kit's slider (keyboard steps, accessible value), themed by PRISM.",
-                div().w(px(320.)).child(Slider::new(&g.volume)),
+                "Drawn by PRISM on GPUI Kit's slider behavior (dragging, keyboard steps, accessible value). In Liquid Glass a held knob turns into glass.",
+                stack(12.0)
+                    .w(px(320.))
+                    .child(Slider::new(&g.volume).accessibility_label("Volume"))
+                    .child(
+                        Slider::new(&g.volume)
+                            .accessibility_label("Volume, disabled")
+                            .disabled(true),
+                    ),
                 r#"let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(60.));
-Slider::new(&volume)"#,
+Slider::new(&volume).accessibility_label("Volume")"#,
                 cx,
             ),
         ],
@@ -345,6 +353,7 @@ pub fn display(g: &mut Gallery, _: &mut Window, cx: &mut Context<Gallery>) -> An
 Stat::new("users", "Active users", "12,480").delta("+4.2%", true).spark(values)"#,
                 cx,
             ),
+            pictures(g, cx),
             story(
                 "badges",
                 "Badges, avatars & keys",
@@ -779,4 +788,76 @@ DiffView::new(&diff)"#,
 #[allow(dead_code)]
 fn _heading() -> AnyElement {
     heading("", None)
+}
+
+/// Pictures of several sizes, and one that grows to fill its view.
+fn pictures(g: &mut Gallery, cx: &mut Context<Gallery>) -> AnyElement {
+    let names = ["Torres del Paine", "Wadi Rum", "Tromsø", "Isle of Skye"];
+    let spans = [(2, 2), (1, 1), (1, 1), (2, 1)];
+    let this = cx.entity().downgrade();
+    let mut mosaic = Mosaic::new("picture-mosaic", 120.0);
+    for (ix, (name, (columns, rows))) in names.into_iter().zip(spans).enumerate() {
+        let Some(image) = super::apps::atlas_sample(g, ix + 1, cx) else {
+            continue;
+        };
+        let this = this.clone();
+        mosaic = mosaic.tile_spanning(
+            columns,
+            rows,
+            Picture::new(("picture", ix), image, name)
+                .title(name)
+                .on_open(move |from, _, cx| {
+                    let _ = this.update(cx, |g, cx| {
+                        g.picture_open = Some((from, false));
+                        cx.notify();
+                    });
+                })
+                .size_full(),
+        );
+    }
+    let open = g.picture_open.and_then(|(from, closing)| {
+        let image = super::apps::atlas_sample(g, 1, cx)?;
+        let (close, closed) = (this.clone(), this.clone());
+        Some(
+            Expand::new("picture-expand", from, !closing, move |progress, _, _| {
+                Picture::new("picture-open", image, names[0])
+                    .title(names[0])
+                    .subtitle("Chile")
+                    .legend_opacity(progress)
+                    .on_open(move |_, _, cx| {
+                        let _ = close.update(cx, |g, cx| {
+                            if let Some(open) = &mut g.picture_open {
+                                open.1 = true;
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .size_full()
+                    .into_any_element()
+            })
+            .on_closed(move |_, cx| {
+                let _ = closed.update(cx, |g, cx| {
+                    g.picture_open = None;
+                    cx.notify();
+                });
+            }),
+        )
+    });
+    story(
+        "pictures",
+        "Picture, Mosaic & Expand",
+        "Pictures cover their box and carry a legend. A mosaic gives a collection a protagonist; the one you choose grows out of its tile. Choose it again to send it back.",
+        div()
+            .relative()
+            .w_full()
+            .max_w(px(640.))
+            .child(mosaic)
+            .children(open),
+        r#"Mosaic::new("places", 240.0)
+    .tile_spanning(2, 2, Picture::new("paine", image, "Granite towers").title("Torres del Paine").on_open(open))
+    .tile(Picture::new("rum", image, "Sandstone hills").title("Wadi Rum"))
+// Last in a relative parent, while a picture is open or closing:
+Expand::new("detail", from, open, |progress, _, _| detail(progress)).on_closed(forget)"#,
+        cx,
+    )
 }
