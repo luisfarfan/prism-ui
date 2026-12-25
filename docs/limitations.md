@@ -138,7 +138,7 @@ Gallery (gpui-fast) was in the background switched the glass card to
 glass. The detection code is shared by both backends; the live toggle was
 recorded on gpui-fast only.
 
-## New after 0.4
+## New in 0.5
 - **Full-bleed content needs window composition.** Content passes beneath a
   glass sidebar and toolbar only on macOS 26+ with `gpui-fast`. On `gpui-pre`,
   Windows, Linux, older macOS, under Reduce Transparency and with the

@@ -8,7 +8,7 @@ test: exit code 0 or 1, captures, and a JSON report.
 
 ```toml
 [dev-dependencies]
-prism-visual = "0.4"
+prism-visual = "0.5"
 
 [[test]]
 name = "visual"

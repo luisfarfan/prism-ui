@@ -70,7 +70,7 @@ alone. The decisions to make, in order:
    Choose `gpui-fast` only for glass that must refract scrolling in-window
    content and when its extra memory per composited layer is acceptable
    (`docs/benchmarks-0.3.md`). Never enable both. Both are tested in CI.
-2. **Dependencies**: `prism-ui = "0.4"` plus a direct `gpui-kit = "=0.13.0"`
+2. **Dependencies**: `prism-ui = "0.5"` plus a direct `gpui-kit = "=0.13.0"`
    with the same backend feature.
 3. **Init**: replace `gpui_kit::init(cx)` with `prism_ui::init(settings, cx)`
    (new apps: `prism_ui::run`).

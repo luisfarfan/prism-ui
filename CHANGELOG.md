@@ -5,6 +5,14 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and
 break the API.
 
 ## [Unreleased]
+
+## [0.5.0] - 2026-12-25 — Liquid Glass like a native app
+### Breaking
+- `Geometry`, `SemanticColors` and `ControlShape` in `prism-tokens` gained
+  public members, listed below. Code that builds the structs field by field
+  or matches `ControlShape` exhaustively must add them; code that starts from
+  a visual language's tokens is unaffected.
+
 ### Added
 - Full-bleed shell: `AppShell::full_bleed_content` runs the content beneath
   a floating glass sidebar and toolbar, which refract it where glass can be
@@ -19,8 +27,10 @@ break the API.
   `SliderState`. The knob stays inside the track's ends. `kit::Slider` remains
   for ranges and vertical sliders (ADR 0008, amended).
 - `ControlShape::BySize` and the geometry tokens `press_grow`, `knob_grow`,
-  `knob_stretch`, `knob_stretch_speed`, `slider_track`, `slider_knob_width`
-  and `slider_knob_height`.
+  `knob_stretch`, `knob_stretch_speed`, `slider_track`, `slider_knob_width`,
+  `slider_knob_height`, `scroll_edge_fade`, `scroll_edge_soft`,
+  `scroll_edge_hard` and `scroll_edge_reveal`.
+- The colours `media_scrim` and `on_media`, for text over a picture.
 - `AppShell::force_floating_chrome` and the `bleed` suite of `prism-visual`:
   the full-bleed layout rendered headlessly with fills, to audit margins and
   text. It does not test glass.
