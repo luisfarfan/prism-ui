@@ -1,0 +1,11 @@
+# The credentials this project uses, by reference. There are no values here: commit it.
+# Run a program with them: aegis run -- <command>
+# They were found by name, so each starts as optional: a run goes on without it.
+# Delete what is not a credential, and `required: false` where the project needs it.
+version: 1
+project: prism-ui
+environment: development
+configuration:
+  CARGO_REGISTRY_TOKEN:
+    ref: aegis://prism-ui/development/cargo-registry-token
+    required: false
